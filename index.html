@@ -1751,6 +1751,22 @@ nav button{ border-radius:3px!important; }
   background:none!important; -webkit-background-clip:border-box!important; background-clip:border-box!important; color:#0a0a0a!important; -webkit-text-fill-color:#0a0a0a!important; padding:0!important;
 }
 .cal-title{ font:700 24px/1.05 var(--xp-head)!important; letter-spacing:-.03em!important; color:#0a0a0a!important; }
+
+/* ═══ v135: every tab opens with the same heading row, laid out like Finance (title left, actions right, small note under or beside) ═══ */
+.proj-head, .fin-head, .sig-head, .cal-head, .page-head{ display:flex!important; align-items:center!important; justify-content:flex-start; gap:14px!important; flex-wrap:wrap; margin:0 0 14px!important; min-height:44px; }
+.fin-head, .sig-head, .cal-head{ justify-content:space-between; }
+.page-head{ margin-bottom:12px!important; }
+.sig2 .sig-head h2, .sig-head > h2{ display:flex; align-items:baseline; gap:12px; flex-wrap:wrap; }
+.sig-ic{ display:none!important; }
+/* the small notes next to or under a heading: plain site font, normal spacing (nothing squished) */
+.proj-head .sub, .fin-upd, .sig-sub, .sig-refreshed, .sig2 .sig-refreshed, .picker-h p{
+  font:400 13px/1.4 var(--sans)!important; letter-spacing:0!important; color:#5a6475!important; -webkit-text-fill-color:#5a6475!important; text-transform:none!important;
+}
+.fin-upd{ margin:-6px 0 14px!important; }
+.cal-tools{ display:flex; align-items:center; gap:10px; margin-left:auto; }
+.cal-title{ font:700 16px var(--sans)!important; letter-spacing:0!important; color:var(--xp-1)!important; min-width:150px; text-align:center; }
+.proj-head .newp{ margin-left:auto; }
+.capture{ padding-top:22px!important; }
 </style>
 <script type="text/javascript">
     (function(c,l,a,r,i,t,y){
@@ -1789,6 +1805,7 @@ nav button{ border-radius:3px!important; }
     </nav>
 
     <section class="capture" id="captureWrap">
+      <div class="page-head"><h2 class="page-title">Tasks</h2></div>
       <div class="capture-row">
         <button class="kind" id="kindtoggle" title="Switch between task and note"></button>
         <input id="cap" placeholder="Drop it here" autocomplete="off" autocapitalize="sentences" enterkeyhint="done">
@@ -2998,7 +3015,7 @@ function renderProjects(){
   if(_timerInt){ clearInterval(_timerInt); _timerInt=null; }
 
   var head=document.createElement('div'); head.className='proj-head';
-  var h=document.createElement('h2'); h.textContent=laneCode()+' Projects';
+  var h=document.createElement('h2'); h.textContent='Projects';
   var myProjects=laneItems(S.projects);
   var sub=document.createElement('span'); sub.className='sub'; sub.textContent=(myProjects.length)+' project'+(myProjects.length===1?'':'s');
   var nb=document.createElement('button'); nb.className='newp'; nb.textContent='+ New project';
@@ -3420,7 +3437,7 @@ function mdToHtml(md){
 function renderAudit(){
   sheet.innerHTML='';
   var head=document.createElement('div'); head.className='proj-head';
-  var h=document.createElement('h2'); h.textContent='Store Audit \u2014 Performance';
+  var h=document.createElement('h2'); h.textContent='Store Audit';
   head.appendChild(h);
   sheet.appendChild(head);
 
@@ -3698,7 +3715,9 @@ function renderCalendar(){
   title.textContent=new Date(y,m,1).toLocaleDateString('en-AU',{month:'long',year:'numeric'});
   var today=document.createElement('button'); today.className='cal-today'; today.textContent='Today';
   today.onclick=function(){ calMonth={y:now.getFullYear(),m:now.getMonth()}; render(); };
-  head.appendChild(prev); head.appendChild(title); head.appendChild(next); head.appendChild(today);
+  var calH=document.createElement('h2'); calH.textContent='Calendar'; head.appendChild(calH);
+  var calTools=document.createElement('div'); calTools.className='cal-tools';
+  calTools.appendChild(prev); calTools.appendChild(title); calTools.appendChild(next); calTools.appendChild(today); head.appendChild(calTools);
   sheet.appendChild(head);
 
   // GMC dated tasks grouped by iso date
@@ -4381,7 +4400,7 @@ function renderFinance(){
   var w=document.createElement('div'); w.className='fin';
   var d=FIN.data;
   var head=document.createElement('div'); head.className='fin-head';
-  var h2=document.createElement('h2'); h2.textContent='GMC Finance'+(d?' · '+d.fy.label:''); head.appendChild(h2);
+  var h2=document.createElement('h2'); h2.textContent='Finance'+(d?' · '+d.fy.label:''); head.appendChild(h2);
   var tools=document.createElement('div'); tools.className='fin-tools';
   if(d){
     var fyb=document.createElement('button'); fyb.className='act'; fyb.textContent='‹ FY'+(d.fy.year-1)+'-'+String(d.fy.year).slice(2);
