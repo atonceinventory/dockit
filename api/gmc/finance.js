@@ -1,6 +1,8 @@
 // GMC finance: one JSON feed for the Docket Finance tab.
 //   - Income, expenses and invoices from the GMC finance Google Sheet (read via a service account)
 //   - "Clips" = GMC's Stripe application fees from Solis memberships, pulled live from Stripe
+//   - Retainers paid through the subscription portal (invoice.gm-charlie.com) = service income, pulled live
+//     from Stripe. They are never clips, even when the client (e.g. Solis) also has clips.
 // Members only: the request must carry a Firebase ID token from a Docket member.
 //
 // Env vars (Vercel, Docket project):
@@ -141,7 +143,9 @@ function parseDate(s) {
 function monthKey(d) { return d ? d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0') : ''; }
 function typeOf(s) {
   const t = String(s || '').toLowerCase();
-  if (/clip|stripe|passive/.test(t)) return 'clips';
+  // Paid through Stripe does not make it a clip: retainers come through Stripe too and are service income.
+  if (/retainer|subscription|partnership/.test(t)) return 'service';
+  if (/clip|passive|application fee/.test(t)) return 'clips';
   if (/blank|garment|merch|production/.test(t)) return 'blanks';
   return 'service';
 }
@@ -193,6 +197,44 @@ async function readClips(fyStart, fyEnd) {
   return { fees: fees, activeMembers: activeMembers };
 }
 
+// ---------- Stripe retainers (subscription portal) ----------
+
+// Paid invoices on GMC's own Stripe account whose subscription was made by the invoice portal
+// (it stamps gmc_invoice + client on the subscription). These are normal service income.
+async function readRetainers(fromMs, toMs) {
+  const list = [];
+  let after = null;
+  for (let page = 0; page < 20; page++) {
+    const params = { status: 'paid', limit: 100, 'created[gte]': Math.floor(fromMs / 1000) - 40 * 86400, 'created[lt]': Math.floor(toMs / 1000) };
+    if (after) params.starting_after = after;
+    const data = await stripeGet('/invoices', params);
+    (data.data || []).forEach(function (inv) {
+      const sd = (inv.parent && inv.parent.subscription_details) || inv.subscription_details || {};
+      const md = sd.metadata || {};
+      if (!md.gmc_invoice) return;                       // not from the retainer portal
+      const paid = (inv.amount_paid || 0) - (inv.post_payment_credit_notes_amount || 0);
+      if (!(paid > 0)) return;
+      let tax = null;
+      if (typeof inv.total_excluding_tax === 'number') tax = inv.total - inv.total_excluding_tax;
+      else if (Array.isArray(inv.total_taxes)) tax = inv.total_taxes.reduce(function (a, x) { return a + (x.amount || 0); }, 0);
+      else if (typeof inv.tax === 'number') tax = inv.tax;
+      if (tax === null) tax = Math.round(paid / 11);     // GMC invoices always carry 10% GST on top
+      if (inv.total > 0 && paid !== inv.total) tax = Math.round(tax * paid / inv.total);
+      const at = ((inv.status_transitions && inv.status_transitions.paid_at) || inv.created) * 1000 + 8 * 3600000;   // Perth day
+      list.push({
+        id: inv.id, number: inv.number || '', live: !!inv.livemode,
+        date: new Date(at).toISOString().slice(0, 10),
+        client: String(md.client || inv.customer_name || '').trim(),
+        invoice: md.invoice_number || inv.number || '',
+        incGst: paid / 100, gst: tax / 100, exGst: (paid - tax) / 100
+      });
+    });
+    if (!data.has_more || !data.data.length) break;
+    after = data.data[data.data.length - 1].id;
+  }
+  return list;
+}
+
 // ---------- handler ----------
 
 export default async function handler(req, res) {
@@ -232,9 +274,10 @@ export default async function handler(req, res) {
     return clients[k] || (clients[k] = { name: k, service: 0, blanks: 0, blanksCost: 0, blanksMargin: 0, clips: 0, total: 0, outstanding: 0 });
   };
 
-  const [sheetRes, clipsRes] = await Promise.allSettled([
+  const [sheetRes, clipsRes, retRes] = await Promise.allSettled([
     readSheet(process.env.GMC_SHEET_ID || DEFAULT_SHEET),
-    readClips(Math.min(fyStart, now.getTime() - 366 * 86400000), Math.max(fyEnd, now.getTime() + 86400000))
+    readClips(Math.min(fyStart, now.getTime() - 366 * 86400000), Math.max(fyEnd, now.getTime() + 86400000)),
+    readRetainers(Math.min(fyStart, now.getTime() - 366 * 86400000), Math.max(fyEnd, now.getTime() + 86400000))
   ]);
 
   if (sheetRes.status === 'fulfilled') {
@@ -296,6 +339,36 @@ export default async function handler(req, res) {
     });
   } else {
     out.stripe.error = (clipsRes.reason && clipsRes.reason.message) || String(clipsRes.reason);
+  }
+
+  // Retainers paid through the subscription portal: service income, never clips.
+  out.stripe.retainers = [];
+  if (retRes.status === 'fulfilled') {
+    const same = function (a, b) { a = String(a).toLowerCase().trim(); b = String(b).toLowerCase().trim(); return !!a && !!b && (a === b || a.indexOf(b) === 0 || b.indexOf(a) === 0); };
+    const used = {};
+    retRes.value.forEach(function (r) {
+      if (!r.live) return;                               // sandbox payments are not money
+      // use the client name already in the sheet where there is one ("Leelo" vs "Leelo Active")
+      const known = Object.keys(clients).find(function (k) { return same(k, r.client); });
+      if (known) r.client = known;
+      // already typed into the sheet (same client, same amount, within a week): the sheet row stands
+      const rd = parseDate(r.date);
+      const dupe = out.payments.findIndex(function (p, i) {
+        if (used[i] || p.stripe || !same(p.client, r.client) || Math.abs(p.incGst - r.incGst) > 0.01) return false;
+        const pd = parseDate(p.date);
+        return pd && rd && Math.abs(pd.getTime() - rd.getTime()) <= 7 * 86400000;
+      });
+      if (dupe !== -1) { used[dupe] = true; r.inSheet = true; out.stripe.retainers.push(r); return; }
+      out.stripe.retainers.push(r);
+      out.payments.push({ date: r.date, invoice: r.invoice, client: r.client, type: 'service', exGst: r.exGst, incGst: r.incGst, gst: r.gst, notes: 'Retainer, paid through Stripe' + (r.number ? ' (' + r.number + ')' : ''), stripe: true });
+      if (!inFY(rd)) return;
+      const c = client(r.client);
+      out.totals.service += r.exGst; c.service += r.exGst;
+      out.totals.gstCollected += r.gst;
+      const mi = mIdx[monthKey(rd)]; if (mi !== undefined) months[mi].service += r.exGst;
+    });
+  } else {
+    out.stripe.retainersError = (retRes.reason && retRes.reason.message) || String(retRes.reason);
   }
 
   const t = out.totals;
