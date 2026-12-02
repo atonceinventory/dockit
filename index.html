@@ -1678,6 +1678,14 @@ nav button{ border-radius:3px!important; }
 .app > main{ border-top:0!important; }
 @media (min-width:900px){ #gmenu{ top:58px!important; } }
 @media (max-width:899px){ .bar{ padding-left:14px!important; padding-right:14px!important; } .bar-logo{ height:26px!important; } }
+
+/* ═══ v127: workspace row first (name left, Businesses / Back top right), tabs beneath it ═══ */
+.top{ display:flex; flex-direction:column; }
+#bizhead{ order:-1; background:#fff!important; border-bottom:0!important; padding:16px var(--xp-edgepad) 12px!important; align-items:center; }
+#bizhead .bizname{ order:-1; margin:0 auto 0 0!important; font:700 20px var(--sans)!important; color:var(--xp-1)!important; }
+.pages{ background:#fff!important; padding-top:0!important; }
+#taskChrome{ order:2; }
+.capture{ background:#f5f8fd!important; padding-top:16px!important; }
 </style>
 <script type="text/javascript">
     (function(c,l,a,r,i,t,y){
