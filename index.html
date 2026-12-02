@@ -3802,7 +3802,7 @@ function renderCalendar(){
     items.forEach(function(t){
       var pill=document.createElement('div'); pill.className='cal-task'+(t.done?' done':'');
       pill.textContent=t.text||'(untitled)'; pill.title=t.text||'';
-      pill.onclick=function(e){ e.stopPropagation(); S.page='tasks'; S.view='all'; render(); };
+      (function(t){ pill.onclick=function(e){ e.stopPropagation(); openDetail(t); }; })(t);   // open the task itself, on the calendar
       cell.appendChild(pill);
     });
 
@@ -3825,7 +3825,7 @@ function renderCalendar(){
       var dot=document.createElement('span'); dot.className='dot';
       var tx=document.createElement('span'); tx.textContent=t.text||'(untitled)';
       it.appendChild(dot); it.appendChild(tx);
-      it.onclick=function(){ S.page='tasks'; S.view='all'; render(); };
+      (function(t){ it.onclick=function(){ openDetail(t); }; })(t);
       panel.appendChild(it);
     });
     sheet.appendChild(panel);
