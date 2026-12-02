@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>Docket</title>
 <meta name="theme-color" content="#245edb">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -1790,6 +1790,12 @@ nav button{ border-radius:3px!important; }
 .pj-archtoggle{ margin-left:auto; padding:8px 14px!important; font-size:13px!important; }
 .pj-archtoggle + .newp{ margin-left:0!important; }
 .pj-block[data-archived="1"] .pj-head{ background:linear-gradient(#8fa3c4, #6c82a8)!important; }
+
+/* v140: iPhone zooms the page in when you tap a text box smaller than 16px, and leaves it zoomed. Keep every box at 16px on phones. */
+html{ -webkit-text-size-adjust:100%; text-size-adjust:100%; }
+@media (max-width:899px){
+  input, select, textarea, #cap, .ct-in, .tm-in, .aud-url, .aud-seg, .pj-name, .pj2-title, .pj2-notes-ta, .landing .gmc-body input{ font-size:16px!important; }
+}
 </style>
 <script type="text/javascript">
     (function(c,l,a,r,i,t,y){
