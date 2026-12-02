@@ -4,17 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Docket</title>
-<meta name="theme-color" content="#b7bbd4">
+<meta name="theme-color" content="#245edb">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Docket">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="logos/apple-touch-icon.png?v=70">
-<link rel="icon" type="image/x-icon" href="logos/favicon.ico?v=70">
-<link rel="icon" type="image/png" sizes="32x32" href="logos/favicon-32.png?v=70">
-<link rel="icon" type="image/png" sizes="16x16" href="logos/favicon-16.png?v=70">
-<link rel="icon" type="image/png" sizes="192x192" href="logos/icon-192.png?v=70">
+<link rel="apple-touch-icon" href="logos/apple-touch-icon.png?v=126">
+<link rel="icon" type="image/x-icon" href="logos/favicon.ico?v=126">
+<link rel="icon" type="image/png" sizes="32x32" href="logos/favicon-32.png?v=126">
+<link rel="icon" type="image/png" sizes="16x16" href="logos/favicon-16.png?v=126">
+<link rel="icon" type="image/png" sizes="192x192" href="logos/icon-192.png?v=126">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -1656,6 +1656,28 @@ nav button{ border-radius:3px!important; }
 .pick-card:active .pick-mark img, .pick-card:focus-visible .pick-mark img{ filter:brightness(0) invert(1); }
 .pick-card:active .pick-mark b, .pick-card:focus-visible .pick-mark b, .pick-card:active .pick-name, .pick-card:focus-visible .pick-name, .pick-card:active .pick-sub, .pick-card:focus-visible .pick-sub{ color:#fff!important; }
 @media (min-width:900px){ .pick-mark{ height:92px!important; } }
+
+/* ═══ v126: one blue header filled edge to edge (no title strip, no beige/silver), white Docket logo ═══ */
+.app::before{ display:none!important; }
+.bar{
+  position:sticky!important; top:0; z-index:60; padding:calc(env(safe-area-inset-top,0px) + 10px) 24px 10px!important;
+  background:linear-gradient(#3f8cf5, #245edb 40%, #1a4dc3 90%)!important; border-bottom:1px solid #0a246a!important;
+  box-shadow:0 1px 4px rgba(10,36,106,.25);
+}
+.bar-logo{ height:30px!important; filter:brightness(0) invert(1) drop-shadow(0 1px 1px rgba(0,0,0,.35)); }
+.bar .sub, .bar .count{ color:#fff!important; text-shadow:0 1px 1px rgba(0,0,0,.4); font-size:13px!important; }
+.bar .sync.avatar{ border:2px solid #fff!important; background:linear-gradient(#7fb8ff, #3c8cf5)!important; }
+.bar .bin-btn{ color:#fff!important; }
+.app, .top{ background:#fff!important; }
+.pages{ background:#eaf1fb!important; padding-top:10px!important; border-bottom:1px solid var(--xp-edge)!important; }
+.pages button{ background:linear-gradient(#fff, #e3ecf9)!important; border-color:#9db4d6!important; }
+.pages button[aria-current="page"]{ background:#fff!important; }
+#bizhead, .capture{ background:#f5f8fd!important; }
+#bizhead{ border-bottom:1px solid var(--line)!important; }
+.capture{ border-bottom:1px solid var(--line); }
+.app > main{ border-top:0!important; }
+@media (min-width:900px){ #gmenu{ top:58px!important; } }
+@media (max-width:899px){ .bar{ padding-left:14px!important; padding-right:14px!important; } .bar-logo{ height:26px!important; } }
 </style>
 <script type="text/javascript">
     (function(c,l,a,r,i,t,y){
