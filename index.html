@@ -2459,7 +2459,12 @@ function paintCapDate(){
   }
 }
 document.getElementById('capdate').onclick=function(){
-  openCal(pendingDue, function(iso){ pendingDue = iso; paintCapDate(); });
+  openCal(pendingDue, function(iso){
+    pendingDue = iso; paintCapDate();
+    // something already typed in the box: picking the date adds it straight away (no Enter needed)
+    var capEl=document.getElementById('cap');
+    if(iso && capEl && capEl.value.trim()){ add(capEl.value); capEl.value=''; }
+  });
 };
 
 /* G tasks tagged with a business also live in that business as a linked twin */
