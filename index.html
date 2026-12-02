@@ -1701,6 +1701,22 @@ nav button{ border-radius:3px!important; }
 #bizhead .bizname.has-logo img{ height:60px; max-width:300px; }
 #bizhead{ padding-top:16px!important; padding-bottom:10px!important; }
 @media (max-width:899px){ #bizhead .bizname.has-logo img{ height:38px; max-width:160px; } }
+
+/* v130: workspace logo as a neat tile on the right of the band (spans the buttons row and the tabs row), bigger,
+   with the Receipts hover: tile goes to the site's blue gradient and the logo turns white */
+@media (min-width:900px){
+  .top{ position:relative; }
+  #bizhead{ position:static!important; min-height:58px; }
+  #bizhead .bizname.has-logo{
+    position:absolute; right:var(--xp-edgepad); top:10px; height:88px; margin:0!important; padding:10px 22px; box-sizing:border-box;
+    background:#fff; border:1px solid var(--xp-soft); border-radius:6px; justify-content:center;
+    transition:background .18s ease, border-color .18s ease, box-shadow .18s ease; z-index:2;
+  }
+  #bizhead .bizname.has-logo img{ height:100%; max-width:260px; transition:filter .18s ease; }
+  #bizhead .bizname.has-logo:hover{ background:var(--xp-wall) fixed; background-color:#1d55c7; border-color:#1d55c7; box-shadow:0 2px 10px rgba(36,94,219,.2); }
+  #bizhead .bizname.has-logo:hover img{ filter:brightness(0) invert(1); }
+  .pages{ padding-right:calc(var(--xp-edgepad) + 300px)!important; }
+}
 </style>
 <script type="text/javascript">
     (function(c,l,a,r,i,t,y){
