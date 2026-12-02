@@ -1544,6 +1544,25 @@ nav button{ border-radius:3px!important; }
 .lane-head{ padding-top:10px; }
 @media (max-width:899px){ .app{ max-width:100%!important; } }
 
+
+/* ── login + loading screens: the GMC desktop (wallpaper, white logo, sign-in as a window), no ticker ── */
+.landing{ background:var(--xp-wall) fixed!important; background-color:#1d55c7!important; font-family:var(--sans)!important; color:#111; }
+.gmc-ticker{ display:none!important; }
+.landing .gate-wrap{ margin-top:clamp(40px, 12vh, 130px)!important; }
+.landing .brand-logo{ filter:brightness(0) invert(1) drop-shadow(0 2px 6px rgba(0,0,0,.35)); height:clamp(72px, 12vh, 120px); margin-bottom:14px; }
+.landing .gate-plaque{ background:none!important; border:0!important; box-shadow:none!important; padding:0; color:#fff!important; font:italic 400 clamp(14px, 1.4vw, 18px) var(--sans)!important; text-shadow:0 1px 2px rgba(0,0,0,.4); letter-spacing:.02em; }
+.landing .splash-dots{ color:#fff; font-family:var(--sans)!important; text-shadow:0 1px 2px rgba(0,0,0,.4); }
+.landing .gmc-panel{
+  max-width:420px; width:calc(100% - 28px); margin:28px auto 40px; background:var(--xp-panel)!important;
+  border:3px solid #1a4dc3!important; border-top:0!important; border-radius:8px 8px 4px 4px!important; box-shadow:0 14px 40px rgba(0,0,0,.45)!important;
+}
+.landing .gmc-bar{ margin:0 -3px; height:30px; padding:0 10px!important; display:flex; align-items:center; font-size:13px!important; border-radius:8px 8px 0 0!important; }
+.landing .gmc-body{ background:#fff; border:1px solid var(--xp-edge); margin:4px; padding:22px 22px 24px; text-align:left; }
+.landing .gmc-body label{ font:700 13px var(--sans); color:var(--xp-1); margin-bottom:5px; }
+.landing .gmc-body input{ font:15px var(--sans)!important; padding:9px 10px; margin-bottom:14px; }
+.landing .gmc-red{ font-size:14px; padding:8px 22px; }
+.landing .land-link{ font:13px var(--sans); color:var(--xp-2); text-decoration:underline; }
+.landing .gmc-sub{ font-style:normal; color:#444; font-family:var(--sans); }
 </style>
 <script type="text/javascript">
     (function(c,l,a,r,i,t,y){
@@ -2638,8 +2657,7 @@ function renderSplash(){
   sheet.innerHTML='';
   var w=document.createElement('div'); w.className='landing';
   w.innerHTML =
-    '<div class="gmc-ticker"><span>ANGELS SIGN IN PLEASE. &nbsp; \u2727 &nbsp; ANGELS SIGN IN PLEASE. &nbsp; \u2727 &nbsp;</span></div>'
-    + '<div class="gate-wrap" style="margin-top:12vh">'
+    '<div class="gate-wrap" style="margin-top:12vh">'
     +   '<img class="brand-logo" src="/logos/docket_logo.png" alt="Docket">'
     +   '<div class="splash-dots">Loading\u2026</div>'
     + '</div>';
@@ -2650,10 +2668,6 @@ function renderSplash(){
 function renderLanding(){
   sheet.innerHTML='';
   var w=document.createElement('div'); w.className='landing';
-
-  var tick=document.createElement('div'); tick.className='gmc-ticker';
-  tick.innerHTML='<span>ANGELS SIGN IN PLEASE. &nbsp; \u2727 &nbsp; ANGELS SIGN IN PLEASE. &nbsp; \u2727 &nbsp; ANGELS SIGN IN PLEASE. &nbsp; \u2727 &nbsp; ANGELS SIGN IN PLEASE. &nbsp; \u2727 &nbsp;</span>';
-  w.appendChild(tick);
 
   var head=document.createElement('div'); head.className='gmc-head';
   var logo=document.createElement('div'); logo.className='gmc-logo';
