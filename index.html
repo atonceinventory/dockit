@@ -1563,6 +1563,84 @@ nav button{ border-radius:3px!important; }
 .landing .gmc-red{ font-size:14px; padding:8px 22px; }
 .landing .land-link{ font:13px var(--sans); color:var(--xp-2); text-decoration:underline; }
 .landing .gmc-sub{ font-style:normal; color:#444; font-family:var(--sans); }
+
+/* ═══ v124: full-page window, one content column, calmer spacing, no yellow ═══ */
+:root{ --xp-col:1280px; --xp-edgepad:max(24px, calc((100% - var(--xp-col)) / 2)); --gmc:#245edb; --gmc-t:rgba(36,94,219,.10); }
+/* the window is the whole page, like a maximised window on the site */
+.app{ max-width:none!important; width:100%; margin:0!important; min-height:100vh; border:0!important; border-radius:0!important; box-shadow:none!important; }
+.app::before{ margin:0; border-radius:0; padding-left:calc(var(--xp-edgepad) + 26px); background-position:var(--xp-edgepad) 50%, 0 0; position:sticky; top:0; z-index:60; }
+.app > main{ margin:0; border:0; border-top:1px solid var(--xp-edge); padding:22px var(--xp-edgepad) 60px!important; }
+.sheet{ max-width:none; }
+.fin, .sig, .sig2{ max-width:none!important; margin:0 0 40px!important; padding:0!important; }
+/* everything in the header lines up on the same column as the content */
+.bar{ padding:12px var(--xp-edgepad)!important; border-bottom:0; }
+.bar-logo{ height:36px!important; }
+.bar-right{ gap:16px; }
+.pages{ padding:0 var(--xp-edgepad)!important; gap:4px!important; border-bottom:1px solid var(--xp-edge)!important; }
+.pages button{ font-size:14px!important; padding:8px 18px!important; flex:none!important; }
+.pages button:hover{ box-shadow:inset 0 3px 0 var(--xp-4); }
+.pages button[aria-current="page"]{ box-shadow:inset 0 3px 0 var(--xp-2); padding-bottom:10px!important; }
+#bizhead{ padding:12px var(--xp-edgepad)!important; gap:10px!important; background:#f6f4ea; border-bottom:1px solid #dcd8c6; }
+#bizhead:empty{ display:none; }
+.bizback{ padding:6px 14px!important; font-size:13px!important; }
+.bizname{ font-size:16px!important; margin-left:6px; }
+.top{ border-bottom:0; }
+.capture{ padding:14px var(--xp-edgepad) 12px!important; background:#f6f4ea; }
+.capture-row{ padding:6px 8px!important; gap:10px!important; border-radius:3px!important; }
+.capture-row .kind{ padding:6px 12px!important; font:700 11px var(--sans)!important; letter-spacing:.04em; }
+.capture-row .kind[data-kind="note"]{ background:linear-gradient(#fff, #e9eef7)!important; color:var(--xp-1)!important; border:1px solid var(--xp-edge)!important; }
+#cap{ font:15px var(--sans)!important; }
+.capture-row .datebtn{ padding:7px 14px!important; font-size:13px!important; }
+.caphint{ font:12px var(--sans)!important; color:#666!important; margin-top:8px!important; letter-spacing:0!important; text-transform:none!important; }
+
+/* task list: even rows, no coloured spine */
+.lane{ margin-top:0; margin-bottom:28px; }
+.lane-head{ padding:0 0 10px!important; gap:10px; border-bottom:1px solid var(--line); margin-bottom:10px; }
+.lane-head h2{ font:700 13px var(--sans)!important; letter-spacing:.08em; }
+.lane-head .full{ font-size:13px!important; color:#555!important; }
+.lane-head .n{ font-size:13px!important; }
+.row{ border:1px solid var(--xp-soft)!important; border-left:1px solid var(--xp-soft)!important; padding:12px 14px!important; margin-bottom:6px!important; gap:14px!important; align-items:center!important; box-shadow:none!important; transition:background .12s ease, border-color .12s ease; }
+.row:hover{ background:#f3f7ff!important; border-color:var(--xp-edge)!important; }
+.row.is-note{ background:#f7f9fd!important; }
+.txt{ font:500 15px/1.35 var(--sans)!important; }
+.meta{ font:12px var(--sans)!important; margin-top:6px!important; gap:8px!important; letter-spacing:0!important; }
+.box{ background:linear-gradient(#fff, #eef2f9); border:1px solid var(--xp-edge)!important; border-radius:3px!important; }
+.row.is-done .box{ border-color:var(--xp-g1)!important; }
+.row .chev{ color:var(--xp-edge); font-size:18px; }
+.act.kill{ background:none!important; border-color:transparent!important; color:#8a94a6!important; }
+.act.kill:hover{ background:linear-gradient(#f07a5a, #d8411a)!important; border-color:#b5330f!important; color:#fff!important; box-shadow:none!important; }
+
+/* due chips as small glossy buttons */
+.due{ font:600 11px var(--sans)!important; letter-spacing:.02em!important; padding:4px 10px!important; border-radius:3px!important; border:1px solid var(--xp-edge)!important; background:linear-gradient(#fff, #e9eef7); color:#1a1a1a!important; }
+.due.add{ border-style:dashed!important; background:none; color:#667!important; }
+.due.far{ color:#333!important; }
+.due.soon{ background:linear-gradient(#eaf3ff, #cfe2ff)!important; border-color:#6f9be0!important; color:var(--xp-1)!important; }
+.due.today{ background:linear-gradient(#5a9bff, #2a66e0)!important; border-color:#1a4dc3!important; color:#fff!important; text-shadow:0 1px 1px rgba(0,0,0,.3); }
+.due.overdue{ background:linear-gradient(#f07a5a, #d8411a)!important; border-color:#b5330f!important; color:#fff!important; text-shadow:0 1px 1px rgba(0,0,0,.3); }
+
+/* calendar: site blue instead of yellow */
+.cal-head{ margin-bottom:16px; gap:10px; }
+.cal-title{ font:700 20px var(--sans)!important; color:var(--xp-1)!important; }
+.cal-nav{ width:34px; height:32px; font-size:18px!important; }
+.cal-task{ background:linear-gradient(#5a9bff, #2a66e0)!important; color:#fff!important; border-left:0!important; border-radius:3px; padding:3px 7px!important; font:600 11px/1.3 var(--sans)!important; text-shadow:0 1px 1px rgba(0,0,0,.25); }
+.cal-task:hover{ filter:brightness(1.08)!important; }
+.cal-td{ box-shadow:inset 0 0 0 2px var(--xp-2)!important; }
+.sig-bar{ background:rgba(36,94,219,.22)!important; }
+
+/* page headers and tiles breathe a little more */
+.proj-head, .fin-head, .sig-head{ margin-bottom:14px; }
+.fin-tiles{ gap:12px; } .fin-charts{ gap:12px; margin-top:12px; } .fin-card{ margin-top:12px; padding:16px 18px; }
+.fin-tile{ padding:14px 16px; }
+.fin-table th, .fin-table td{ padding:9px 10px; }
+.picker{ max-width:none!important; }
+
+@media (max-width:899px){
+  :root{ --xp-edgepad:14px; }
+  .app::before{ height:calc(34px + env(safe-area-inset-top,0px)); padding-top:env(safe-area-inset-top,0px); background-position:14px calc(50% + env(safe-area-inset-top,0px) / 2), 0 0; }
+  .app > main{ padding-top:16px!important; }
+  .pages{ overflow-x:auto; }
+  .pages button{ padding:8px 12px!important; font-size:13px!important; }
+}
 </style>
 <script type="text/javascript">
     (function(c,l,a,r,i,t,y){
