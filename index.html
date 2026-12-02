@@ -1686,6 +1686,15 @@ nav button{ border-radius:3px!important; }
 .pages{ background:#fff!important; padding-top:0!important; }
 #taskChrome{ order:2; }
 .capture{ background:#f5f8fd!important; padding-top:16px!important; }
+
+/* ═══ v128: pale band behind the workspace row and tabs only; task box sits on plain white; buttons left, logo in place of the name ═══ */
+#bizhead{ background:#f1f5fc!important; padding:14px var(--xp-edgepad) 14px!important; gap:8px!important; }
+#bizhead .bizname{ order:0!important; margin:0 0 0 14px!important; display:flex; align-items:center; }
+#bizhead .bizname.has-logo img{ height:40px; width:auto; max-width:220px; object-fit:contain; display:block; background:transparent; }
+#bizhead .bizback{ margin-left:0!important; }
+.pages{ background:#f1f5fc!important; }
+.capture{ background:#fff!important; border-bottom:0!important; padding:18px var(--xp-edgepad) 4px!important; }
+@media (max-width:899px){ #bizhead .bizname.has-logo img{ height:30px; max-width:150px; } }
 </style>
 <script type="text/javascript">
     (function(c,l,a,r,i,t,y){
@@ -4670,6 +4679,9 @@ function render(){
   bhBtn.innerHTML='&#8249; Businesses';
   bhBtn.onclick=function(){ hub=null; S.filter=null; try{ sessionStorage.removeItem('dockit_hub'); }catch(e){} render(); window.scrollTo(0,0); };
   var bhName=document.createElement('span'); bhName.className='bizname'; bhName.textContent = L.name || hub.toUpperCase();
+  // the workspace logo stands in for its name (the name stays as the label for screen readers)
+  var bhLogo = hub==='pit' ? '/logos/pit_clear.png' : (S.logos && S.logos[hub]);
+  if(bhLogo){ bhName.textContent=''; bhName.classList.add('has-logo'); var bhIm=document.createElement('img'); bhIm.src=bhLogo; bhIm.alt=L.name||hub; bhName.appendChild(bhIm); }
   var backBtn=document.createElement('button'); backBtn.className='bizback';
   backBtn.innerHTML='&#8249; Back'; backBtn.style.marginLeft='8px';
   backBtn.onclick=function(){
