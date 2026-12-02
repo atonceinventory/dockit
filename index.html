@@ -1380,6 +1380,170 @@ nav button[aria-current="page"]{ background:var(--navy); color:#fff; }
   /* empty state */
   .empty{ padding:36px; font-size:14px; }
 }
+/* ═══ GMC XP SKIN — Docket in the look of gm-charlie.com (same layout, new skin) ═══ */
+:root{
+  --xp-1:#0a246a; --xp-2:#245edb; --xp-3:#3c8cf5; --xp-4:#7fb8ff;
+  --xp-g1:#2d8f2d; --xp-g2:#4fc24f;
+  --xp-panel:#ece9d8; --xp-panel-dk:#d4d0c8; --xp-edge:#7f9db9; --xp-soft:#c9d6ea;
+  --xp-wall:
+    radial-gradient(120% 90% at 85% 10%, rgba(120,200,255,.55), rgba(120,200,255,0) 60%),
+    radial-gradient(90% 70% at 10% 95%, rgba(20,220,200,.35), rgba(20,220,200,0) 60%),
+    radial-gradient(60% 50% at 70% 85%, rgba(140,90,255,.35), rgba(140,90,255,0) 60%),
+    linear-gradient(160deg, #0b2a6b 0%, #1d55c7 45%, #2d8fe8 100%);
+  --xp-gap:clamp(12px, 2.2vmin, 28px);
+  --xp-script:"Brush Script MT","Brush Script Std","BrushScriptMT","Snell Roundhand","Segoe Script",cursive;
+
+  /* the old periwinkle surfaces become the window: beige chrome, white content */
+  --bg:#fff;
+  --surface:#fff;
+  --surface-2:#f4f7fc;
+  --surface-3:#e9eef7;
+  --line:#d5deec;
+  --line-2:#7f9db9;
+  --fg:#111;
+  --fg-mut:#444;
+  --fg-dim:rgba(17,17,17,.55);
+  --ink:var(--fg);
+  --ink-72:rgba(17,17,17,.78); --ink-60:rgba(17,17,17,.6); --ink-38:rgba(17,17,17,.4);
+  --ink-14:rgba(36,94,219,.16); --ink-08:rgba(36,94,219,.07);
+  --navy:#0a246a;
+  --sans:"Segoe UI", Tahoma, -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+  --mono:"Segoe UI", Tahoma, -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+}
+html{ background:#1d55c7; }
+body{ background:var(--xp-wall) fixed; background-color:#1d55c7; -webkit-font-smoothing:antialiased; font-size:15px; }
+
+/* ── the window ── */
+.app{
+  position:relative; background:var(--xp-panel);
+  max-width:min(1500px, calc(100% - 2 * var(--xp-gap)))!important;
+  margin:var(--xp-gap) auto; min-height:calc(100vh - 2 * var(--xp-gap));
+  border:3px solid #1a4dc3; border-top:0; border-radius:8px 8px 4px 4px;
+  box-shadow:0 14px 40px rgba(0,0,0,.45), inset 0 0 0 1px rgba(255,255,255,.35);
+  display:flex; flex-direction:column;
+}
+.app::before{
+  content:"Docket"; flex:none; display:flex; align-items:center;
+  height:30px; padding:0 10px 0 34px; margin:0 -3px;
+  background:url("/logos/icon-192.png") 9px 50% / 18px 18px no-repeat, linear-gradient(#3f8cf5, #245edb 40%, #1a4dc3 90%);
+  border-radius:8px 8px 0 0; color:#fff; font:700 13px var(--sans); text-shadow:0 1px 1px rgba(0,0,0,.5);
+}
+.app > main{ flex:1; background:#fff; border:1px solid var(--xp-edge); margin:0 4px 4px; padding-bottom:24px; }
+
+/* toolbar: logo, date, account */
+.bar, .top{ background:var(--xp-panel)!important; }
+.bar{ position:static; border-bottom:1px solid #fff; padding:8px 14px!important; }
+.bar-logo{ height:34px!important; }
+.bar .sub, .bar .count{ color:#444; text-transform:none; font-size:12px; letter-spacing:0; }
+.bar .sync.avatar{ color:#fff; background:linear-gradient(#5a9bff, #2a66e0); border:1px solid #fff; }
+.top{ border-bottom:1px solid #c9c5b8; }
+
+/* page tabs: XP tabs sitting on the toolbar */
+.pages{ border-bottom:1px solid var(--xp-edge)!important; gap:2px; padding:6px 10px 0!important; margin:0!important; background:var(--xp-panel); }
+.pages button{
+  font:13px var(--sans)!important; color:#111; padding:6px 14px!important; border:1px solid #919b9c!important; border-bottom:0!important;
+  border-radius:4px 4px 0 0!important; background:linear-gradient(#fff, #ece9d8)!important; margin-bottom:-1px; position:relative; top:1px;
+}
+.pages button:hover{ box-shadow:inset 0 3px 0 #ffc73c; }
+.pages button[aria-current="page"]{ background:#fff!important; color:#000!important; font-weight:700!important; border-color:var(--xp-edge)!important; box-shadow:inset 0 3px 0 #e68b2c; top:1px; padding-bottom:8px!important; }
+#bizhead{ background:var(--xp-panel); padding:6px 10px!important; margin:0!important; }
+.bizname{ color:var(--xp-1)!important; font-weight:700; }
+
+/* ── buttons: glossy XP ── */
+.act, .bizback, .utils button, .capture-row .datebtn, .cal-nav, .cal-today, .cal-day-add, .ct-cancel, .ct-edit,
+.gmc-out, .pj-upload, .tm-cancel, .as-locbtn, .as-refreshall, .aud-dl, .bar .sync:not(.avatar){
+  background:linear-gradient(#fff, #e9eef7)!important; color:#000!important;
+  border:1px solid var(--xp-edge)!important; border-radius:3px!important; box-shadow:none!important;
+  font-family:var(--sans)!important; font-weight:400!important; text-transform:none!important; letter-spacing:0!important;
+}
+.act:hover, .bizback:hover, .utils button:hover, .cal-nav:hover, .cal-today:hover, .ct-edit:hover, .ct-cancel:hover, .pj-upload:hover, .tm-cancel:hover{
+  background:linear-gradient(#fff, #d9e4f7)!important; box-shadow:inset 0 0 0 1px #f8b330!important;
+}
+.act.on, .act[aria-pressed="true"], .as-locbtn.on, nav button[aria-current="page"]{
+  background:linear-gradient(#5a9bff, #2a66e0)!important; color:#fff!important; border-color:#1a4dc3!important; text-shadow:0 1px 1px rgba(0,0,0,.35);
+}
+/* primary actions: the site's green */
+.proj-head .newp, .newp, .gmc-red, .sync-panel .go, .tm-add, .pj-add, .as-go, .aud-go, .ct-save{
+  background:linear-gradient(#5fd35f, #2d8f2d)!important; color:#fff!important;
+  border:1px solid #1f6e1f!important; border-radius:3px!important; box-shadow:inset 0 1px 0 rgba(255,255,255,.45)!important;
+  font-family:var(--sans)!important; font-weight:700!important; text-shadow:0 1px 1px rgba(0,0,0,.3); text-transform:none!important; letter-spacing:0!important;
+}
+.proj-head .newp:hover, .gmc-red:hover, .sync-panel .go:hover, .tm-add:hover, .pj-add:hover, .as-go:hover, .aud-go:hover{ filter:brightness(1.06); }
+
+/* ── panels and cards: white with the soft blue edge ── */
+.row, .pick-card, .tile, .sync-panel, .logos, .pcard, .detail, .cal, .ptask, .empty, .fin-card, .fin-tile, .sig-card, .sig-tile,
+.binp, .ct-form, .gmc-panel, .jot-page, .pj-head, .pj-table, .tm-box, .aud-sec, .aud-top, .cal-day, .gate-plaque, #gmenu{
+  background:#fff; border:1px solid var(--xp-soft)!important; border-radius:6px!important; box-shadow:0 1px 3px rgba(10,36,106,.08)!important;
+}
+.row{ border-left:5px solid var(--tint)!important; }
+.pcard{ border-left:5px solid var(--xp-2)!important; }
+.fin-tile, .sig-tile{ border-left:6px solid var(--xp-2)!important; }
+.fin-tile.clips{ border-left-color:#3b45c7!important; }
+.fin-tile.blanks{ border-left-color:#9fb4d8!important; }
+.fin-tile.exp, .fin-tile.neg{ border-left-color:#c0392b!important; }
+.fin-tile.pos{ border-left-color:var(--xp-g1)!important; }
+.fin-gst{ border-left:6px solid var(--xp-g1)!important; }
+.fin-goal{ border-left:6px solid var(--xp-2)!important; }
+.pick-card, .tile{ transition:background .15s ease, border-color .15s ease, box-shadow .15s ease; }
+@media (hover:hover){
+  .pick-card:hover{ background:var(--xp-wall) fixed!important; background-color:#1d55c7!important; border-color:#1d55c7!important; box-shadow:0 2px 10px rgba(36,94,219,.2)!important; }
+  .pick-card:hover .pick-name, .pick-card:hover .pick-sub{ color:#fff!important; }
+}
+#gmenu, .binp, .detail, .cal{ box-shadow:0 10px 28px rgba(0,0,0,.35)!important; border:2px solid #1d4cae!important; border-radius:8px!important; }
+
+/* inputs and wells */
+.capture-row, .ct-in, .tm-in, .aud-url, .as-what, .as-where, .pj2-notes-ta, .gmc-body input, .binp-add input{
+  background:#fff!important; border:1px solid var(--xp-edge)!important; border-radius:2px!important; box-shadow:none!important;
+}
+.capture-row .kind{ border-radius:3px!important; background:linear-gradient(#5a9bff, #2a66e0)!important; color:#fff!important; }
+.capture-row .kind[data-kind="note"]{ background:linear-gradient(#ffe58a, #f1c232)!important; color:#1a1a1a!important; }
+nav, .aud-seg, .cal-grid{ background:var(--xp-panel)!important; border:1px solid var(--xp-edge)!important; border-radius:4px!important; }
+nav button{ border-radius:3px!important; }
+.box, .dogear{ border-color:var(--xp-edge)!important; border-radius:2px!important; }
+.due, .pf{ border-radius:3px!important; }
+.pbar, .pbar span{ border-radius:3px!important; }
+.fin-bar{ border:1px solid var(--xp-edge)!important; border-radius:3px; background:#eef2f9!important; overflow:visible; }
+.fin-bar div{ border-radius:2px; background:linear-gradient(#5fd35f, #2d8f2d)!important; }
+.fin-goal-row .fin-bar div{ background:linear-gradient(#5a9bff, #2a66e0)!important; }
+.fin-gst.near .fin-bar div, .fin-gst .fin-bar div{ background:linear-gradient(#ffd766, #e0a100)!important; }
+.fin-gst.hit .fin-bar div, .fin-gst .fin-bar.due div{ background:linear-gradient(#f07a5a, #d8411a)!important; }
+.fin-pace{ background:var(--xp-1)!important; }
+.fin-cur{ background:#eef4ff!important; }
+.fin-sw{ border-color:var(--xp-edge)!important; }
+
+/* ── type: site font everywhere, Brush Script page titles in the site's blue gradient ── */
+.fin-tl, .sig-tl, .fin-table thead th, .fin-upd, .sig-sub, .fin-axis, .pick-sub, .binp-d{ font-family:var(--sans)!important; }
+.fin-tl, .sig-tl, .fin-table thead th{ color:#555; letter-spacing:.04em; }
+.fin-tv, .sig-tv{ color:var(--xp-1); }
+.fin-ch, .sig-ch, .detail-title, .pname, .lane-head h2, .empty strong{ color:var(--xp-1)!important; }
+.fin-head > h2, .sig-head > h2, .picker-h h2, .proj-head h2, .cal-head h2, .ct-head h2, .aud-head h2, .page-title{
+  font-family:var(--xp-script)!important; font-weight:400!important; font-size:clamp(30px, 3.4vw, 42px)!important; line-height:1.15!important; letter-spacing:0!important;
+  background:linear-gradient(90deg, #0b2a6b, #1d55c7 55%, #2d8fe8); -webkit-background-clip:text; background-clip:text; color:transparent!important; -webkit-text-fill-color:transparent;
+  padding:0 6px 4px 0;
+}
+:focus-visible{ outline:2px solid var(--xp-2); }
+
+/* ── phone: the window fills the screen, like the site ── */
+@media (max-width:899px){
+  .app{ max-width:100%!important; margin:0; min-height:100vh; border:0; border-radius:0; box-shadow:none; }
+  .app::before{ margin:0; border-radius:0; height:calc(34px + env(safe-area-inset-top,0px)); padding-top:env(safe-area-inset-top,0px); }
+  .app > main{ margin:0; border-left:0; border-right:0; }
+  .bar{ padding-top:8px!important; }
+}
+
+/* window width, title-bar style headers, quieter add-task, blue primaries */
+.app{ max-width:min(1700px, calc(100% - 2 * var(--xp-gap)))!important; }
+.pj-head, .gmc-bar, .gmenu-head, .cal-day-head, .tm-bar{
+  background:linear-gradient(#3f8cf5, #245edb 40%, #1a4dc3 90%)!important; color:#fff!important; border:0!important; border-radius:6px 6px 0 0!important;
+  box-shadow:none!important; text-shadow:0 1px 1px rgba(0,0,0,.45); font-family:var(--sans)!important;
+}
+.pj-add{ background:linear-gradient(#fff, #e9eef7)!important; color:var(--xp-1)!important; border:1px solid var(--xp-edge)!important; text-shadow:none!important; box-shadow:none!important; font-weight:700!important; }
+.pj-add:hover{ background:linear-gradient(#fff, #d9e4f7)!important; filter:none; }
+.cal-today, .as-refreshall, .aud-dl{ background:linear-gradient(#5a9bff, #2a66e0)!important; color:#fff!important; border-color:#1a4dc3!important; font-weight:700!important; text-shadow:0 1px 1px rgba(0,0,0,.35); }
+.cal-td .cal-dn{ background:linear-gradient(#5a9bff, #2a66e0)!important; }
+.lane-head{ padding-top:10px; }
+@media (max-width:899px){ .app{ max-width:100%!important; } }
+
 </style>
 <script type="text/javascript">
     (function(c,l,a,r,i,t,y){
@@ -1524,6 +1688,7 @@ function applyRemote(data){
   if(!data) return;
   pulling = true;                 // guard so this does not echo back out
   if(Array.isArray(data.tasks)) S.tasks = data.tasks;
+  calSnapshot();
   if(Array.isArray(data.notes)) S.notes = data.notes;
   saveLocal();
   render();
@@ -1718,6 +1883,7 @@ function applyRemoteScope(data, laneKeys){
   if(Array.isArray(data.tasks)){
     var keep = S.tasks.filter(function(t){ return laneKeys.indexOf(t.lane)===-1; });
     S.tasks = keep.concat(data.tasks);
+    if(laneKeys.indexOf('gmc')!==-1) calSnapshot();
   }
   // projects ride with the shared document (GMC)
   if(laneKeys.indexOf('gmc')!==-1 && Array.isArray(data.projects)){
@@ -1746,9 +1912,41 @@ function applyRemoteScope(data, laneKeys){
   pulling = false;
 }
 
+/* ═══ Calendar invites: every dated GMC / Charlie's Blanks item is emailed to the work addresses as a calendar
+   invite (added, changed, or removed), so it lands in Google Calendar and pings the phones. Only the device
+   that made the change sends it; changes arriving from the cloud just refresh the snapshot. ═══ */
+var CAL_LANES=['gmc','cb'], calSnap=null, calQueue={}, calTimer=null;
+function calMap(){
+  var m={};
+  (S.tasks||[]).forEach(function(t){
+    if(CAL_LANES.indexOf(t.lane)===-1 || !t.due || t.done || !/^\d{4}-\d{2}-\d{2}$/.test(t.due)) return;
+    m[t.id]={ id:t.id, title:String(t.text||'').slice(0,200), date:t.due, lane:t.lane };
+  });
+  return m;
+}
+function calSnapshot(){ calSnap=calMap(); }
+function calSync(){
+  if(calSnap===null){ calSnapshot(); return; }
+  var now=calMap(), id;
+  for(id in now){ var a=calSnap[id], b=now[id]; if(!a || a.title!==b.title || a.date!==b.date) calQueue[id]={ action:'upsert', id:id, title:b.title, date:b.date, lane:b.lane }; }
+  for(id in calSnap){ if(!now[id]) calQueue[id]={ action:'cancel', id:id, title:calSnap[id].title, date:calSnap[id].date, lane:calSnap[id].lane }; }
+  calSnap=now;
+  if(!Object.keys(calQueue).length) return;
+  clearTimeout(calTimer);
+  calTimer=setTimeout(function(){
+    var events=Object.keys(calQueue).map(function(k){ return calQueue[k]; }); calQueue={};
+    if(!events.length || !fbUser) return;
+    fbUser.getIdToken().then(function(t){
+      return fetch('/api/gmc/calendar', { method:'POST', headers:{ Authorization:'Bearer '+t, 'Content-Type':'application/json' }, body:JSON.stringify({ events:events.slice(0,20) }) });
+    }).then(function(r){ return r.json().then(function(d){ if(!r.ok||!d.ok) console.warn('[Docket] calendar invite not sent:', d.error||r.status); }); })
+    .catch(function(e){ console.warn('[Docket] calendar invite not sent:', e && e.message || e); });
+  }, 6000);   // a short pause so a title being typed or a date being changed goes out once
+}
+
 var pushTimerP = null;
 function pushRemote(immediate){
   if(!fbConfigured() || !fbUser || pulling || !isMember()) return;
+  calSync();
   clearTimeout(pushTimer);
   pushTimer = setTimeout(function(){
     setSync('sync');
@@ -3703,7 +3901,7 @@ function sigChannel(host){
   return 'Other referral';
 }
 var FIN = { data:null, at:0, loading:false, error:null, fy:null };
-var FIN_COL = { service:'#e9ce5c', blanks:'#ffffff', clips:'#3b45c7', expenses:'#a32222' };
+var FIN_COL = { service:'#245edb', blanks:'#9fd0ff', clips:'#2d8f2d', expenses:'#d8411a' };
 var FIN_LAB = { service:'Income', blanks:'Blanks', clips:'Stripe clips', expenses:'Expenses' };
 function finMoney(x, dp){ var n=Number(x)||0; var s=Math.abs(n).toLocaleString('en-AU',{minimumFractionDigits:(dp===undefined?0:dp),maximumFractionDigits:(dp===undefined?0:dp)}); return (n<0?'-$':'$')+s; }
 function finLoad(force){
