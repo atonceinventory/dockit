@@ -1641,6 +1641,21 @@ nav button{ border-radius:3px!important; }
   .pages{ overflow-x:auto; }
   .pages button{ padding:8px 12px!important; font-size:13px!important; }
 }
+
+/* workspace picker: logos sit clear on the card (no box behind them); on hover the card goes to the site's
+   blue gradient and the logo and text turn white, like the Receipts tiles on gm-charlie.com */
+.pick-mark{ background:transparent!important; width:auto!important; max-width:82%; height:72px!important; overflow:visible!important; border-radius:0!important; }
+.pick-mark img, .pick-mark img.wide, .pick-mark img.clear{ width:auto!important; max-width:100%; height:100%!important; object-fit:contain!important; background:transparent!important; padding:0!important; transition:filter .18s ease; }
+.pick-mark b, .pick-mark b.big{ color:var(--xp-1)!important; font-family:var(--sans); transition:color .18s ease; }
+.pick-name, .pick-sub{ transition:color .18s ease; }
+@media (hover:hover){
+  .pick-card:hover .pick-mark img{ filter:brightness(0) invert(1); }
+  .pick-card:hover .pick-mark b{ color:#fff!important; }
+}
+.pick-card:active, .pick-card:focus-visible{ background:var(--xp-wall) fixed!important; background-color:#1d55c7!important; border-color:#1d55c7!important; outline:0; }
+.pick-card:active .pick-mark img, .pick-card:focus-visible .pick-mark img{ filter:brightness(0) invert(1); }
+.pick-card:active .pick-mark b, .pick-card:focus-visible .pick-mark b, .pick-card:active .pick-name, .pick-card:focus-visible .pick-name, .pick-card:active .pick-sub, .pick-card:focus-visible .pick-sub{ color:#fff!important; }
+@media (min-width:900px){ .pick-mark{ height:92px!important; } }
 </style>
 <script type="text/javascript">
     (function(c,l,a,r,i,t,y){
@@ -2824,7 +2839,7 @@ function renderPicker(){
     var openN = S.tasks.filter(function(t){ return t.lane===l.k && !t.done; }).length;
     var card=document.createElement('button'); card.className='pick-card'; card.style.setProperty('--full', l.full);
     var mk=document.createElement('span'); mk.className='pick-mark';
-    if(S.logos[l.k]){ var im=document.createElement('img'); im.src=S.logos[l.k]; if(l.k==='cb') im.className='wide'; if(l.k==='gmc'){ im.className='clear'; mk.style.background='transparent'; } mk.appendChild(im); }
+    if(S.logos[l.k]){ var im=document.createElement('img'); im.src=(l.k==='pit' ? '/logos/pit_clear.png' : S.logos[l.k]); if(l.k==='cb') im.className='wide'; if(l.k==='gmc'){ im.className='clear'; mk.style.background='transparent'; } mk.appendChild(im); }
     else { var b=document.createElement('b'); b.textContent=l.code; if(l.k==='me') b.className='big'; mk.appendChild(b); }
     var nm=document.createElement('span'); nm.className='pick-name'; nm.textContent=l.name;
     var sub=document.createElement('span'); sub.className='pick-sub';
