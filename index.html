@@ -4779,7 +4779,7 @@ function render(){
 
   // per-business tabs
   var TABS = {
-    gmc: [hubTabs()[0],['finance','Finance'],['signals','Signals']].concat(hubTabs().slice(1)),
+    gmc: [hubTabs()[0],['finance','Finance'],['signals','Signals'],['ideas','Ideas']].concat(hubTabs().slice(1)),
     cb: hubTabs(),
     me:[['tasks','To-do'],['jot','Jot'],['calendar','Calendar']],
     pit:[['tasks','Tasks'],['grid','Grid'],['store','Store'+(ST_UNFUL?' <span style="background:#a32222;color:#fff;border-radius:9px;padding:0 6px;font-size:11px;">'+ST_UNFUL+'</span>':'')]]
@@ -4829,6 +4829,7 @@ function render(){
   if(S.page==='contacts'){ document.getElementById('headcount').textContent=''; renderContacts(); return; }
   if(S.page==='calendar'){ document.getElementById('headcount').textContent=''; renderCalendar(); return; }
   if(S.page==='jot'){ document.getElementById('headcount').textContent=''; renderJot(); return; }
+  if(S.page==='ideas'){ document.getElementById('headcount').textContent=''; renderIdeas(); return; }
   if(S.page==='audit'){ document.getElementById('headcount').textContent=''; renderAudit(); return; }
   if(S.page==='finance'){ document.getElementById('headcount').textContent=''; renderFinance(); return; }
   if(S.page==='signals'){ document.getElementById('headcount').textContent=''; renderSignals(); return; }
@@ -5600,6 +5601,63 @@ function renderJot(){
   draw(); sheet.appendChild(box);
   setTimeout(function(){ inp.focus(); },30);
   myListPull(draw);
+}
+
+/* ═══ Ideas — per-business idea list (GMC) ═══════════════ */
+var ideasList=null;   /* shared by all GMC members: shared_board/ideas_gmc */
+function ideasRef(){ return fbDb.collection('shared_board').doc('ideas_gmc'); }
+function ideasLoadLocal(){ try{ ideasList=JSON.parse(localStorage.getItem('docket.ideas.gmc')||'[]'); }catch(e){ ideasList=[]; } if(!Array.isArray(ideasList)) ideasList=[]; }
+function ideasCache(){ try{ localStorage.setItem('docket.ideas.gmc', JSON.stringify(ideasList)); }catch(e){} }
+function ideasAdd(it){
+  ideasList.unshift(it); ideasCache();
+  if(fbDb && fbUser){ ideasRef().set({ items: firebase.firestore.FieldValue.arrayUnion(it), updated_at:Date.now() },{merge:true}).catch(function(){}); }
+}
+function ideasRemove(id){
+  ideasList=ideasList.filter(function(x){return x.id!==id;}); ideasCache();
+  if(fbDb && fbUser){
+    fbDb.runTransaction(function(tx){ return tx.get(ideasRef()).then(function(snap){
+      var cur=(snap.exists && Array.isArray(snap.data().items))?snap.data().items:[];
+      tx.set(ideasRef(), { items:cur.filter(function(x){return x.id!==id;}), updated_at:Date.now() },{merge:true});
+    }); }).catch(function(){});
+  }
+}
+var ideasUnsub=null;
+function ideasWatch(cb){
+  if(!(fbDb && fbUser) || ideasUnsub){ return; }
+  ideasUnsub=ideasRef().onSnapshot(function(snap){
+    var d=snap.exists?snap.data():null;
+    if(d && Array.isArray(d.items)){ ideasList=d.items.slice().sort(function(a,b){return (b.at||0)-(a.at||0);}); ideasCache(); if(S.page==='ideas') cb(); }
+  }, function(){ ideasUnsub=null; });
+}
+function renderIdeas(){
+  if(ideasList===null) ideasLoadLocal();
+  sheet.innerHTML='';
+  var head=document.createElement('div'); head.className='proj-head';
+  var h=document.createElement('h2'); h.textContent='Ideas';
+  var sub=document.createElement('span'); sub.className='sub'; sub.textContent='shared with the GMC team \u00b7 remove when done';
+  head.appendChild(h); head.appendChild(sub); sheet.appendChild(head);
+  var box=document.createElement('div'); box.className='jot-page';
+  var row=document.createElement('div'); row.className='ml-add';
+  var inp=document.createElement('input'); inp.className='tm-in'; inp.placeholder='Add an idea\u2026'; inp.autocomplete='off';
+  var addb=document.createElement('button'); addb.className='tm-add'; addb.textContent='Add';
+  function add(){ var t=(inp.value||'').trim(); if(!t) return; ideasAdd({id:uid(),text:t,at:Date.now()}); inp.value=''; draw(); inp.focus(); }
+  addb.onclick=add; inp.onkeydown=function(e){ if(e.key==='Enter') add(); };
+  row.appendChild(inp); row.appendChild(addb); box.appendChild(row);
+  var list=document.createElement('div'); list.className='ml-list'; box.appendChild(list);
+  function draw(){
+    list.innerHTML='';
+    if(!ideasList.length){ var em=document.createElement('div'); em.className='ml-empty'; em.textContent='No ideas yet. Add the first one.'; list.appendChild(em); }
+    ideasList.forEach(function(it){
+      var r=document.createElement('div'); r.className='ml-item';
+      var tx=document.createElement('span'); tx.className='ml-text'; tx.textContent=it.text;
+      var rm=document.createElement('button'); rm.className='ml-rm'; rm.innerHTML='&#10005;'; rm.title='Remove';
+      rm.onclick=function(){ ideasRemove(it.id); draw(); };
+      r.appendChild(tx); r.appendChild(rm); list.appendChild(r);
+    });
+  }
+  draw(); sheet.appendChild(box);
+  setTimeout(function(){ inp.focus(); },30);
+  ideasWatch(draw);
 }
 
 /* ═══ PIT Grid page (owner) ═══════════════════════════════ */

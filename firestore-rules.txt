@@ -18,6 +18,9 @@ service cloud.firestore {
     match /shared_board/main {
       allow read, write: if member();
     }
+    match /shared_board/ideas_gmc {
+      allow read, write: if member();
+    }
     match /private_board/pit {
       allow read, write: if owner();
     }
