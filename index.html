@@ -2107,7 +2107,7 @@ function applyRemoteScope(data, laneKeys){
   if(Array.isArray(data.tasks)){
     var keep = S.tasks.filter(function(t){ return laneKeys.indexOf(t.lane)===-1; });
     S.tasks = keep.concat(data.tasks);
-    if(laneKeys.indexOf('gmc')!==-1) calSnapshot();
+    calSnapshot();
   }
   // projects ride with the shared document (GMC)
   if(laneKeys.indexOf('gmc')!==-1 && Array.isArray(data.projects)){
@@ -2136,10 +2136,11 @@ function applyRemoteScope(data, laneKeys){
   pulling = false;
 }
 
-/* ═══ Calendar invites: every dated GMC / Charlie's Blanks item is emailed to the work addresses as a calendar
-   invite (added, changed, or removed), so it lands in Google Calendar and pings the phones. Only the device
+/* ═══ Calendar invites: every dated item in any workspace is emailed as a calendar invite (added, changed, or
+   removed), so it lands in Google Calendar and pings the phones. GMC and Charlie's Blanks go to both work
+   addresses; Logistics Pit and Griff are private and go to Griff only (the server decides who gets what). Only the device
    that made the change sends it; changes arriving from the cloud just refresh the snapshot. ═══ */
-var CAL_LANES=['gmc','cb'], calSnap=null, calQueue={}, calTimer=null;
+var CAL_LANES=['gmc','cb','pit','me'], calSnap=null, calQueue={}, calTimer=null;
 function calMap(){
   var m={};
   (S.tasks||[]).forEach(function(t){

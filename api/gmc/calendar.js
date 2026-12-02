@@ -7,13 +7,18 @@
 // Env vars (Vercel, Docket project):
 //   RESEND_API_KEY   Resend key that can send from the GMC domain (required; without it nothing is sent)
 //   GMC_CAL_FROM     sender, default "Docket <docket@gm-charlie.com>"
-//   GMC_CAL_TO       comma-separated recipients, default griff@ and holly@gm-charlie.com
+//   GMC_CAL_TO       comma-separated recipients for the shared workspaces, default griff@ and holly@gm-charlie.com
+//   GMC_CAL_PRIVATE_TO  recipients for the private workspaces (Logistics Pit, Griff), default griff@gm-charlie.com
 
 import { verifyMember } from './_member.js';
 
 const DEFAULT_TO = 'griff@gm-charlie.com,holly@gm-charlie.com';
 const DEFAULT_FROM = 'Docket <docket@gm-charlie.com>';
-const LANE_NAMES = { gmc: 'Good Morning Charlie', cb: "Charlie's Blanks" };
+const LANE_NAMES = { gmc: 'Good Morning Charlie', cb: "Charlie's Blanks", pit: 'Logistics Pit', me: 'Griff' };
+// Private workspaces: only their owner can send from them, and the invite goes to the owner alone.
+const PRIVATE_LANES = { pit: true, me: true };
+const PRIVATE_OWNER = 'griffgamble1@gmail.com';
+const DEFAULT_PRIVATE_TO = 'griff@gm-charlie.com';
 const NAMES = { 'griffgamble1@gmail.com': 'Griff', 'byhollyholiday@gmail.com': 'Holly', 'hello@gm-charlie.com': 'GMC' };
 
 export const config = { maxDuration: 30 };
@@ -76,12 +81,14 @@ export default async function handler(req, res) {
   const key = process.env.RESEND_API_KEY;
   if (!key) { res.status(503).json({ ok: false, error: 'Calendar emails are not switched on yet (RESEND_API_KEY missing)' }); return; }
   const from = process.env.GMC_CAL_FROM || DEFAULT_FROM;
-  const to = (process.env.GMC_CAL_TO || DEFAULT_TO).split(',').map(function (s) { return s.trim(); }).filter(Boolean);
+  const split = function (v) { return v.split(',').map(function (s) { return s.trim(); }).filter(Boolean); };
+  const sharedTo = split(process.env.GMC_CAL_TO || DEFAULT_TO);
+  const privateTo = split(process.env.GMC_CAL_PRIVATE_TO || DEFAULT_PRIVATE_TO);
 
   const body = req.body && typeof req.body === 'object' ? req.body : {};
   const events = (Array.isArray(body.events) ? body.events : []).slice(0, 20).map(function (e) {
     return { action: e && e.action === 'cancel' ? 'cancel' : 'upsert', id: clean(e && e.id, 60).replace(/[^A-Za-z0-9_-]/g, ''), title: clean(e && e.title, 200), date: clean(e && e.date, 10), lane: clean(e && e.lane, 10) };
-  }).filter(function (e) { return e.id && e.title && /^\d{4}-\d{2}-\d{2}$/.test(e.date) && LANE_NAMES[e.lane] && !isNaN(new Date(e.date + 'T00:00:00Z')); });
+  }).filter(function (e) { return e.id && e.title && /^\d{4}-\d{2}-\d{2}$/.test(e.date) && LANE_NAMES[e.lane] && !isNaN(new Date(e.date + 'T00:00:00Z')) && (!PRIVATE_LANES[e.lane] || email === PRIVATE_OWNER); });
   if (!events.length) { res.status(400).json({ ok: false, error: 'No valid events' }); return; }
 
   const now = new Date();
@@ -91,6 +98,7 @@ export default async function handler(req, res) {
   for (const ev of events) {
     const cancel = ev.action === 'cancel';
     const laneName = LANE_NAMES[ev.lane];
+    const to = PRIVATE_LANES[ev.lane] ? privateTo : sharedTo;
     const ics = buildIcs(ev, { sequence: sequence, now: now, from: addr(from), to: to, by: by, laneName: laneName });
     const when = niceDate(ev.date);
     const subject = (cancel ? 'Removed: ' : '') + ev.title + ' (' + when + ')';
