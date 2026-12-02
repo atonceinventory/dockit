@@ -9,6 +9,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Docket">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&display=swap" rel="stylesheet">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="logos/apple-touch-icon.png?v=126">
 <link rel="icon" type="image/x-icon" href="logos/favicon.ico?v=126">
@@ -1728,6 +1729,28 @@ nav button{ border-radius:3px!important; }
 
 /* v133: logo tile is clear on the band at rest (no white box); the blue gradient only appears on hover */
 @media (min-width:900px){ #bizhead .bizname{ background:transparent; border-color:transparent; } }
+
+/* ═══ v134: band line runs under every tab; calendar in white and pale blue (no beige); page headings in a tight bold grotesque ═══ */
+.pages button, .pages button[aria-current="page"]{ margin-bottom:0!important; top:0!important; border-bottom:0!important; }
+.pages button[aria-current="page"]{ padding-bottom:8px!important; }
+.pages{ align-items:flex-end; }
+
+.cal-grid{ background:#d5deec!important; border:1px solid var(--xp-edge)!important; overflow:hidden; }
+.cal-wd{ background:#eaf1fb!important; color:var(--xp-1)!important; }
+.cal-cell{ background:#fff!important; }
+.cal-cell:hover{ background:#f3f7ff!important; }
+.cal-off{ background:#f5f8fd!important; opacity:1!important; }
+.cal-off .cal-dn{ color:#9aa7bd!important; }
+.cal-sel{ background:#e3edff!important; }
+.cal-day-item .dot{ background:var(--xp-2)!important; border-left:0!important; border-radius:2px; }
+.cal-day-add{ background:linear-gradient(#5fd35f, #2d8f2d)!important; border:1px solid #1f6e1f!important; border-radius:3px!important; }
+
+:root{ --xp-head:"Inter Tight","Helvetica Neue",Helvetica,Arial,sans-serif; }
+.fin-head > h2, .sig-head > h2, .picker-h h2, .proj-head h2, .cal-head h2, .ct-head h2, .aud-head h2, .page-title{
+  font-family:var(--xp-head)!important; font-weight:700!important; font-size:clamp(28px, 2.6vw, 38px)!important; line-height:1.05!important; letter-spacing:-.035em!important;
+  background:none!important; -webkit-background-clip:border-box!important; background-clip:border-box!important; color:#0a0a0a!important; -webkit-text-fill-color:#0a0a0a!important; padding:0!important;
+}
+.cal-title{ font:700 24px/1.05 var(--xp-head)!important; letter-spacing:-.03em!important; color:#0a0a0a!important; }
 </style>
 <script type="text/javascript">
     (function(c,l,a,r,i,t,y){
