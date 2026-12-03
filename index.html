@@ -2273,7 +2273,7 @@ function subscribe(){
   // shared document (everyone)
   fbUnsub = docRefShared().onSnapshot({ includeMetadataChanges:false },
     function(snap){
-      lndSynced = true; if((S.landedSeed||0)<2) setTimeout(function(){ if((S.landedSeed||0)<2 && S.page==='finance') render(); }, 60);
+      lndSynced = true; if((S.landedSeed||0)<3) setTimeout(function(){ if((S.landedSeed||0)<3 && S.page==='finance') render(); }, 60);
       if(!snap.exists){ pushRemote(true); return; }        // seed from this device
       var row = snap.data();
       if(row && row.device === DEVICE_ID){ setSync('ok'); return; }
@@ -4507,9 +4507,11 @@ function lndSave(){ saveLocal(); pushRemote(); }
 function lndSorted(){ return (S.landed||[]).slice().sort(function(a,b){ return String(a.date||'').localeCompare(String(b.date||'')) || ((a.at||0)-(b.at||0)); }); }
 function lndSeed(){
   /* v2: CB01 as packed by the factory (packing list and box sizes from 3 Dec 2026) */
-  if((S.landedSeed||0)>=2) return;
+  var seedV=S.landedSeed||0;
+  if(seedV>=3) return;
   if(fbConfigured() && fbUser && isMember() && !lndSynced) return;   /* wait for the shared copy first */
   if(!S.landed) S.landed=[];
+  if(seedV<2){
   var L=function(box, client, style, units, ordered, cost, sell){ return { id:uid(), box:box, client:client, style:style, units:units, ordered:ordered, cost:cost, sell:sell }; };
   var B=function(no, kg, l, w, h){ return { id:uid(), no:no, kg:kg, l:l, w:w, h:h }; };
   var cb={ id:'cb01', name:'CB01', date:'2026-10', freight:665, duties:0, taxes:0, other:0, split:'chargeable', at:Date.now(), recharge:{},
@@ -4520,10 +4522,16 @@ function lndSeed(){
             L('5','GMC','Blank white tee (samples)',5,5,16.5,0), L('5','Solis','Tote bag',50,50,5,8) ] };
   var old=S.landed.filter(function(x){ return x.id==='cb01'; })[0];
   if(old){ cb.at=old.at||cb.at; cb.recharge=old.recharge||{}; S.landed[S.landed.indexOf(old)]=cb; } else S.landed.push(cb);
-  S.landedSeed=2; saveLocal(); pushRemote(true);
+  }
+  /* v3: air vs sea. Yuki quoted 665 for the three towel boxes by air, or one by air and two by sea at 90 a box */
+  var c1=S.landed.filter(function(x){ return x.id==='cb01'; })[0];
+  if(c1){ if(c1.seaRate===undefined) c1.seaRate=90; if(!c1.plan) c1.plan='air';
+    if(!(c1.boxes||[]).some(function(b){ return b.sea; })) (c1.boxes||[]).forEach(function(b){ if(String(b.no)==='2' || String(b.no)==='3') b.sea=true; }); }
+  S.landedSeed=3; saveLocal(); pushRemote(true);
 }
 /* all the sums for one shipment */
-function lndCalc(sh){
+function lndCalc(sh, planForce){
+  var plan=planForce||sh.plan||'air', fr=lndNum(sh.freight), seaRate=lndNum(sh.seaRate);
   var o={ boxes:[], lines:[], clients:[], styles:{}, warn:[], basis:'weight' };
   var total=lndNum(sh.freight)+lndNum(sh.duties)+lndNum(sh.taxes)+lndNum(sh.other);
   o.charges=total;
@@ -4549,7 +4557,8 @@ function lndCalc(sh){
   var byWeight = mode!=='units' && !loose && weighed.length>0;
   if(byWeight){
     var tw=0; weighed.forEach(function(r){ tw+=r.weight; }); o.weight=tw;
-    weighed.forEach(function(r){ r.share=r.weight/tw; r.charges=total*r.share; r.perUnit=r.charges/r.units; });
+    var sum=0; weighed.forEach(function(r){ r.share=r.weight/tw; r.air=fr*r.share; r.sea=(plan==='split' && r.b.sea); r.freight=r.sea?seaRate:r.air; r.charges=r.freight+(total-fr)*r.share; r.perUnit=r.charges/r.units; sum+=r.charges; });
+    o.charges=sum; o.planUsed=plan;
     if(noWeight.length) o.warn.push((noWeight.length===1?'Box ':'Boxes ')+noWeight.map(function(r){ return r.b.no; }).join(' and ')+' '+(noWeight.length===1?'has':'have')+' no weight yet, so '+(noWeight.length===1?'it carries':'they carry')+' none of the charges for now. The split will change once '+(noWeight.length===1?'its weight is':'their weights are')+' in.');
     o.lines.forEach(function(r){ if(r.box){ r.perUnit=r.box.perUnit; r.charges=r.units*r.perUnit; } });
   } else {
@@ -4686,10 +4695,15 @@ function renderLanded(){
   function field(label, node){ var l=lndEl('label',null,label); l.appendChild(node); form.appendChild(l); }
   field('Order / range name', inp(sh,'name','s-name','txt','CB02'));
   var dt=inp(sh,'date','s-date','txt','2026-12'); dt.type='month'; field('Month', dt);
-  field('Freight / shipping ($)', inp(sh,'freight','s-freight','num'));
+  field('Air freight, all boxes ($)', inp(sh,'freight','s-freight','num'));
   field('Duties ($)', inp(sh,'duties','s-duties','num'));
   field('Taxes ($)', inp(sh,'taxes','s-taxes','num'));
   field('Other charges ($)', inp(sh,'other','s-other','num'));
+  field('Sea freight per box ($)', inp(sh,'seaRate','s-sea','num'));
+  var pl=lndEl('select','lnd-in'); pl.dataset.k='s-plan';
+  [['air','All boxes by air'],['split','Ticked boxes by sea, rest by air']].forEach(function(o){ var op=lndEl('option',null,o[1]); op.value=o[0]; if((sh.plan||'air')===o[0]) op.selected=true; pl.appendChild(op); });
+  pl.onchange=function(){ sh.plan=pl.value; lndSave(); redraw(); };
+  field('Going with', pl);
   var sp=lndEl('select','lnd-in'); sp.dataset.k='s-split';
   [['actual','Box weight'],['chargeable','Chargeable weight (greater of weight and cubic)'],['units','Evenly per unit']].forEach(function(o){ var op=lndEl('option',null,o[1]); op.value=o[0]; if((sh.split||'actual')===o[0]) op.selected=true; sp.appendChild(op); });
   sp.onchange=function(){ sh.split=sp.value; lndSave(); redraw(); };
@@ -4699,7 +4713,7 @@ function renderLanded(){
   /* boxes */
   var c1=lndEl('div','fin-card'); c1.appendChild(lndEl('div','fin-ch','Boxes'));
   var t1=lndEl('table','fin-table lnd-table');
-  t1.innerHTML='<thead><tr><th>Box</th><th>Weight (kg)</th><th>L (cm)</th><th>W (cm)</th><th>H (cm)</th><th>Cubic (kg)</th><th>Units</th><th>Share</th><th>Charges</th><th>Per unit</th><th></th></tr></thead>';
+  t1.innerHTML='<thead><tr><th>Box</th><th>Weight (kg)</th><th>L (cm)</th><th>W (cm)</th><th>H (cm)</th><th>Cubic (kg)</th><th>By sea</th><th>Units</th><th>Share</th><th>Charges</th><th>Per unit</th><th></th></tr></thead>';
   var b1=lndEl('tbody');
   c.boxes.forEach(function(r){
     var b=r.b, tr=lndEl('tr');
@@ -4707,6 +4721,7 @@ function renderLanded(){
     td(tr, inp(b,'kg','b-kg-'+b.id,'num'));
     td(tr, inp(b,'l','b-l-'+b.id,'num')); td(tr, inp(b,'w','b-w-'+b.id,'num')); td(tr, inp(b,'h','b-h-'+b.id,'num'));
     td(tr, r.cubic>0?(Math.round(r.cubic*10)/10).toFixed(1):'—','calc');
+    var sk=lndEl('input','lnd-chk'); sk.type='checkbox'; sk.checked=!!b.sea; sk.dataset.k='b-sea-'+b.id; sk.setAttribute('aria-label','Box '+(b.no||'')+' could go by sea'); sk.onchange=function(){ b.sea=sk.checked; lndSave(); redraw(); }; td(tr, sk,'calc');
     td(tr, r.units||'—','calc');
     td(tr, r.units>0?(Math.round(r.share*1000)/10).toFixed(1)+'%':'—','calc');
     td(tr, r.units>0?money(r.charges):'—','calc');
@@ -4717,7 +4732,7 @@ function renderLanded(){
   t1.appendChild(b1);
   var f1=lndEl('tfoot'), fr=lndEl('tr'); fr.appendChild(lndEl('th',null,'Total'));
   td(fr, c.kg?(Math.round(c.kg*10)/10).toFixed(1):'—'); td(fr,''); td(fr,''); td(fr,''); td(fr,'');
-  var bu=0; c.boxes.forEach(function(r){ bu+=r.units; }); td(fr, bu); td(fr,''); td(fr, money(c.charges)); td(fr,''); td(fr,'');
+  var bu=0; c.boxes.forEach(function(r){ bu+=r.units; }); td(fr, ''); td(fr, bu); td(fr,''); td(fr, money(c.charges)); td(fr,''); td(fr,'');
   f1.appendChild(fr); t1.appendChild(f1); c1.appendChild(t1);
   var ab=lndEl('button','act lnd-add','+ Add box');
   ab.onclick=function(){ var mx=0; (sh.boxes||[]).forEach(function(x){ var n=parseInt(x.no,10); if(n>mx) mx=n; }); if(!sh.boxes) sh.boxes=[]; var nbx={ id:uid(), no:String(mx+1), kg:0, l:0, w:0, h:0 }; sh.boxes.push(nbx); lndSave(); renderLanded(); var el=sheet.querySelector('[data-k="b-kg-'+nbx.id+'"]'); if(el) el.focus(); };
@@ -4780,6 +4795,26 @@ function renderLanded(){
   f3.appendChild(fr3); t3.appendChild(f3); c3.appendChild(t3); w.appendChild(c3);
 
   /* wearing + next time */
+  /* air vs sea */
+  (function(){
+    var seaN=(sh.boxes||[]).filter(function(b){ return b.sea; }).length;
+    if(!seaN || c.basis!=='weight') return;
+    var ca=lndCalc(sh,'air'), cs=lndCalc(sh,'split');
+    var card=lndEl('div','fin-card'); card.appendChild(lndEl('div','fin-ch','All by air vs '+seaN+' box'+(seaN===1?'':'es')+' by sea'));
+    card.appendChild(lndEl('div','fin-gst-msg','Sea is costed at the per-box rate above. Boxes that stay on air keep their share of the air quote, which assumes the air rate per kg does not change when fewer boxes fly. The page is currently using: '+((sh.plan||'air')==='split'?'ticked boxes by sea':'all by air')+'.'));
+    var t=lndEl('table','fin-table lnd-table'); t.style.marginTop='8px';
+    t.innerHTML='<thead><tr><th></th><th>All by air</th><th>'+seaN+' by sea</th><th>Difference</th></tr></thead>';
+    var tb=lndEl('tbody');
+    function row(label, a, b, bold, flip){ var tr=lndEl('tr'); tr.appendChild(lndEl('th',null,label)); td(tr, money(a),'calc'); td(tr, money(b),'calc'); var d=b-a, good=flip?d>0.004:d<-0.004, bad=flip?d<-0.004:d>0.004; td(tr, Math.abs(d)<0.005?'same':(d>0?'+':'−')+finMoney(Math.abs(d),2),'calc'+(good?' lnd-down':(bad?' lnd-up':''))); if(bold) tr.style.fontWeight='800'; tb.appendChild(tr); }
+    row('Shipping, duties and taxes', ca.charges, cs.charges, true);
+    row('Landed cost, whole shipment', ca.landed, cs.landed, true);
+    ca.clients.forEach(function(x,i){ var y=cs.clients[i]; if(y && (x.charges>0.004 || y.charges>0.004)) row(x.name+': shipping share', x.charges, y.charges); });
+    Object.keys(ca.styles).forEach(function(k){ var x=ca.styles[k], y=cs.styles[k]; if(!y || !(x.units>0)) return; var a=(x.product+x.charges)/x.units, b=(y.product+y.charges)/y.units; if(Math.abs(a-b)<0.005) return; row((x.style||'Style')+' ('+x.client+'): landed per unit', a, b); });
+    ca.clients.forEach(function(x,i){ var y=cs.clients[i]; if(y && Math.abs(x.invoice-y.invoice)>0.004) row(x.name+': total to invoice', x.invoice, y.invoice); });
+    if(Math.abs(ca.wearTotal-cs.wearTotal)>0.004) row('Costs GMC is wearing', ca.wearTotal, cs.wearTotal);
+    if(Math.abs(ca.margin-cs.margin)>0.004) row('Margin', ca.margin, cs.margin, false, true);
+    t.appendChild(tb); card.appendChild(t); w.appendChild(card);
+  })();
   var two=lndEl('div','lnd-two');
   var c4=lndEl('div','fin-card lnd-wear'); c4.appendChild(lndEl('div','fin-ch','Costs GMC is wearing'));
   var ul=lndEl('ul','lnd-list');
