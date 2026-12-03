@@ -713,7 +713,12 @@ main{padding:0 var(--pad) calc(var(--nav) + 24px)}
 .lnd-in.txt{text-align:left;min-width:130px}
 .lnd-in.box{min-width:64px;text-align:left}
 select.lnd-in{height:32px;padding:3px 6px;line-height:1.3;-webkit-appearance:menulist;appearance:auto}
-.lnd-in.sty{min-width:200px}
+.lnd-in.sty{min-width:165px}
+.lnd .fin-card{overflow-x:auto}
+.lnd .lnd-table .lnd-in{min-width:50px}
+.lnd .lnd-table .lnd-in.txt{min-width:112px}
+.lnd .lnd-table .lnd-in.sty{min-width:165px}
+.lnd .lnd-table th,.lnd .lnd-table td{padding-left:5px;padding-right:5px}
 .lnd-in:focus{outline:2px solid #245edb;outline-offset:-1px}
 .lnd-form{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 12px}
 .lnd-form label{display:block;font-family:var(--mono);font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:var(--fg-mut);font-weight:700}
@@ -2195,7 +2200,7 @@ function applyRemoteScope(data, laneKeys){
     S.landed = data.landed;
   }
   if(laneKeys.indexOf('gmc')!==-1 && typeof data.landedSeed==='number' && data.landedSeed){
-    S.landedSeed = data.landedSeed;
+    S.landedSeed = Math.max(S.landedSeed||0, data.landedSeed);
   }
   if(laneKeys.indexOf('gmc')!==-1 && typeof data.alertSeedVersion==='number'){
     S.alertSeedVersion = data.alertSeedVersion;
@@ -2268,7 +2273,7 @@ function subscribe(){
   // shared document (everyone)
   fbUnsub = docRefShared().onSnapshot({ includeMetadataChanges:false },
     function(snap){
-      lndSynced = true; if(!S.landedSeed) setTimeout(function(){ if(!S.landedSeed && S.page==='finance') render(); }, 60);
+      lndSynced = true; if((S.landedSeed||0)<2) setTimeout(function(){ if((S.landedSeed||0)<2 && S.page==='finance') render(); }, 60);
       if(!snap.exists){ pushRemote(true); return; }        // seed from this device
       var row = snap.data();
       if(row && row.device === DEVICE_ID){ setSync('ok'); return; }
@@ -4501,19 +4506,21 @@ function lndEl(tag, cls, txt){ var e=document.createElement(tag); if(cls) e.clas
 function lndSave(){ saveLocal(); pushRemote(); }
 function lndSorted(){ return (S.landed||[]).slice().sort(function(a,b){ return String(a.date||'').localeCompare(String(b.date||'')) || ((a.at||0)-(b.at||0)); }); }
 function lndSeed(){
-  if(S.landedSeed) return;
+  /* v2: CB01 as packed by the factory (packing list and box sizes from 3 Dec 2026) */
+  if((S.landedSeed||0)>=2) return;
   if(fbConfigured() && fbUser && isMember() && !lndSynced) return;   /* wait for the shared copy first */
   if(!S.landed) S.landed=[];
-  if(!S.landed.some(function(x){ return x.id==='cb01'; })){
-    var L=function(client, style, units, cost, sell){ return { id:uid(), box:'', client:client, style:style, units:units, cost:cost, sell:sell }; };
-    S.landed.push({ id:'cb01', name:'CB01', date:'2026-10', freight:0, duties:0, taxes:0, other:0, split:'actual', at:Date.now(), recharge:{},
-      boxes:[{ id:uid(), no:'1', kg:0, l:0, w:0, h:0 }],
-      lines:[ L('I Love Romeo','I Heart tee',30,16.5,24.5), L('I Love Romeo','Italia tee',30,16.5,24.5),
-              L('Solis','Head tee, white',50,16.5,24.5), L('Solis','Head tee, navy',50,16.5,24.5),
-              L('Solis','Towel',100,17,23), L('Solis','Tote bag',50,5,8),
-              L('GMC','Blank white tee (samples)',5,16.5,0) ] });
-  }
-  S.landedSeed=1; saveLocal(); pushRemote(true);
+  var L=function(box, client, style, units, ordered, cost, sell){ return { id:uid(), box:box, client:client, style:style, units:units, ordered:ordered, cost:cost, sell:sell }; };
+  var B=function(no, kg, l, w, h){ return { id:uid(), no:no, kg:kg, l:l, w:w, h:h }; };
+  var cb={ id:'cb01', name:'CB01', date:'2026-10', freight:665, duties:0, taxes:0, other:0, split:'chargeable', at:Date.now(), recharge:{},
+    boxes:[ B('1',14.3,46,47,57), B('2',14,44,47,57), B('3',14,44,47,56), B('4',0,0,0,0), B('5',0,0,0,0) ],
+    lines:[ L('1','Solis','Towel',34,34,17,23), L('2','Solis','Towel',33,33,17,23), L('3','Solis','Towel',33,33,17,23),
+            L('4','Solis','Head tee, khaki',54,50,16.5,24.5), L('4','Solis','Head tee, black',54,50,16.5,24.5),
+            L('5','I Love Romeo','I Heart tee',32,30,16.5,24.5), L('5','I Love Romeo','Italia tee',35,30,16.5,24.5),
+            L('5','GMC','Blank white tee (samples)',5,5,16.5,0), L('5','Solis','Tote bag',50,50,5,8) ] };
+  var old=S.landed.filter(function(x){ return x.id==='cb01'; })[0];
+  if(old){ cb.at=old.at||cb.at; cb.recharge=old.recharge||{}; S.landed[S.landed.indexOf(old)]=cb; } else S.landed.push(cb);
+  S.landedSeed=2; saveLocal(); pushRemote(true);
 }
 /* all the sums for one shipment */
 function lndCalc(sh){
@@ -4533,12 +4540,17 @@ function lndCalc(sh){
     totalUnits+=u; o.lines.push(r);
   });
   o.units=totalUnits;
+  o.over=[]; o.overUnits=0; o.overCost=0;
+  (function(){ var by={}, ord=[]; o.lines.forEach(function(r){ var q=lndNum(r.l.ordered); if(!(q>0)) return; var k=lndKey(r.l.client)+'|'+lndKey(r.l.style); if(!by[k]){ by[k]={ style:r.l.style||'Style', d:0, cost:lndNum(r.l.cost) }; ord.push(k); } by[k].d+=r.units-q; });
+    ord.forEach(function(k){ var x=by[k]; if(!x.d) return; o.over.push(x); o.overUnits+=x.d; o.overCost+=x.d*x.cost; }); })();
   var stocked=o.boxes.filter(function(r){ return r.units>0; });
   var noWeight=stocked.filter(function(r){ return !(r.weight>0); });
-  var byWeight = mode!=='units' && !loose && stocked.length>0 && !noWeight.length;
+  var weighed=stocked.filter(function(r){ return r.weight>0; });
+  var byWeight = mode!=='units' && !loose && weighed.length>0;
   if(byWeight){
-    var tw=0; stocked.forEach(function(r){ tw+=r.weight; }); o.weight=tw;
-    stocked.forEach(function(r){ r.share=r.weight/tw; r.charges=total*r.share; r.perUnit=r.charges/r.units; });
+    var tw=0; weighed.forEach(function(r){ tw+=r.weight; }); o.weight=tw;
+    weighed.forEach(function(r){ r.share=r.weight/tw; r.charges=total*r.share; r.perUnit=r.charges/r.units; });
+    if(noWeight.length) o.warn.push((noWeight.length===1?'Box ':'Boxes ')+noWeight.map(function(r){ return r.b.no; }).join(' and ')+' '+(noWeight.length===1?'has':'have')+' no weight yet, so '+(noWeight.length===1?'it carries':'they carry')+' none of the charges for now. The split will change once '+(noWeight.length===1?'its weight is':'their weights are')+' in.');
     o.lines.forEach(function(r){ if(r.box){ r.perUnit=r.box.perUnit; r.charges=r.units*r.perUnit; } });
   } else {
     o.basis='units';
@@ -4548,7 +4560,7 @@ function lndCalc(sh){
     if(mode!=='units' && totalUnits>0){
       var why=[];
       if(loose) why.push(loose+' line'+(loose===1?' has':'s have')+' no box yet');
-      if(noWeight.length) why.push(noWeight.length+' box'+(noWeight.length===1?' has':'es have')+' no weight yet');
+      if(noWeight.length) why.push('no boxes have a weight yet');
       if(!stocked.length && !loose) why.push('no boxes have stock in them yet');
       o.warn.push('Not split by weight yet: '+why.join(' and ')+'. Until that is filled in, the charges are spread evenly per unit.');
     }
@@ -4594,7 +4606,7 @@ function lndNew(copyFrom){
   var n=(S.landed||[]).length+1, d=new Date();
   var sh={ id:uid(), name:'CB'+(n<10?'0':'')+n, date:d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'), freight:0, duties:0, taxes:0, other:0, split:(copyFrom&&copyFrom.split)||'actual', at:Date.now(), recharge:{},
     boxes:[{ id:uid(), no:'1', kg:0, l:0, w:0, h:0 }], lines:[] };
-  if(copyFrom){ (copyFrom.lines||[]).forEach(function(l){ sh.lines.push({ id:uid(), box:'', client:l.client, style:l.style, units:l.units, cost:l.cost, sell:l.sell }); }); var rc=copyFrom.recharge||{}; Object.keys(rc).forEach(function(k){ sh.recharge[k]=rc[k]; }); }
+  if(copyFrom){ (copyFrom.lines||[]).forEach(function(l){ sh.lines.push({ id:uid(), box:'', client:l.client, style:l.style, units:lndNum(l.ordered)||l.units, ordered:lndNum(l.ordered)||l.units, cost:l.cost, sell:l.sell }); }); var rc=copyFrom.recharge||{}; Object.keys(rc).forEach(function(k){ sh.recharge[k]=rc[k]; }); }
   else sh.lines.push({ id:uid(), box:'1', client:'', style:'', units:0, cost:0, sell:0 });
   if(!S.landed) S.landed=[]; S.landed.push(sh); LND.cur=sh.id; lndSave(); render(); window.scrollTo(0,0);
 }
@@ -4614,7 +4626,7 @@ function lndFinanceCard(){
 function renderLanded(){
   lndSeed();
   sheet.innerHTML='';
-  var w=lndEl('div','fin');
+  var w=lndEl('div','fin lnd');
   var sh=lndCurrent(), all=lndSorted();
   var head=lndEl('div','fin-head'); head.appendChild(lndEl('h2',null,'Landed costs'+(sh?' · '+(sh.name||'Shipment'):'')));
   var tools=lndEl('div','fin-tools');
@@ -4655,6 +4667,7 @@ function renderLanded(){
   function rm(fn, label){ var b=lndEl('button','lnd-rm','✕'); b.title='Remove'; b.setAttribute('aria-label',label||'Remove'); b.onclick=fn; return b; }
 
   c.warn.forEach(function(t){ w.appendChild(lndEl('div','fin-warn',t)); });
+  if(c.over.length){ w.appendChild(lndEl('div','fin-warn','Packed vs ordered: '+c.over.map(function(x){ return x.style+' '+(x.d>0?'+':'\u2212')+Math.abs(x.d); }).join(', ')+'. Net '+(c.overUnits>=0?'+':'\u2212')+Math.abs(c.overUnits)+' units, '+finMoney(Math.abs(c.overCost),2)+' at factory cost. Check whether the factory is charging for the difference.')); }
 
   /* tiles */
   function tile(label, val, sub, cls){ var t=lndEl('div','fin-tile'+(cls?' '+cls:'')); t.appendChild(lndEl('div','fin-tl',label)); t.appendChild(lndEl('div','fin-tv',val)); if(sub) t.appendChild(lndEl('div','fin-ts',sub)); return t; }
@@ -4717,7 +4730,7 @@ function renderLanded(){
   (S.landed||[]).forEach(function(x){ (x.lines||[]).forEach(function(l){ var k=lndKey(l.client); if(k && !seen[k]){ seen[k]=1; var op=lndEl('option'); op.value=String(l.client).trim(); dl.appendChild(op); } }); });
   c2.appendChild(dl);
   var t2=lndEl('table','fin-table lnd-table'); t2.style.marginTop='8px';
-  t2.innerHTML='<thead><tr><th>Box</th><th>Client</th><th>Style</th><th>Units</th><th>Factory cost</th><th>Sell price</th><th>Charges / unit</th><th>Landed / unit</th><th>Vs last order</th><th>Margin / unit</th><th></th></tr></thead>';
+  t2.innerHTML='<thead><tr><th>Box</th><th>Client</th><th>Style</th><th>Packed</th><th>Ordered</th><th>Factory cost</th><th>Sell price</th><th>Charges / unit</th><th>Landed / unit</th><th>Vs last order</th><th>Margin / unit</th><th></th></tr></thead>';
   var b2=lndEl('tbody');
   c.lines.forEach(function(r){
     var l=r.l, tr=lndEl('tr');
@@ -4729,6 +4742,7 @@ function renderLanded(){
     var ci=inp(l,'client','l-client-'+l.id,'txt','Client'); ci.setAttribute('list','lnd-clients'); td(tr, ci);
     var si=inp(l,'style','l-style-'+l.id,'txt','Style'); si.classList.add('sty'); td(tr, si);
     td(tr, inp(l,'units','l-units-'+l.id,'num'));
+    td(tr, inp(l,'ordered','l-ord-'+l.id,'num','\u2014'));
     td(tr, inp(l,'cost','l-cost-'+l.id,'num'));
     td(tr, inp(l,'sell','l-sell-'+l.id,'num'));
     td(tr, r.units>0?money(r.perUnit):'—','calc');
@@ -4741,7 +4755,7 @@ function renderLanded(){
     b2.appendChild(tr);
   });
   t2.appendChild(b2);
-  var f2=lndEl('tfoot'), fr2=lndEl('tr'); fr2.appendChild(lndEl('th',null,'Total')); td(fr2,''); td(fr2,''); td(fr2,c.units); td(fr2,money(c.product)); td(fr2,money(c.sell)); td(fr2,money(c.charges)); td(fr2,money(c.landed)); td(fr2,''); td(fr2,''); td(fr2,'');
+  var f2=lndEl('tfoot'), fr2=lndEl('tr'); fr2.appendChild(lndEl('th',null,'Total')); td(fr2,''); td(fr2,''); td(fr2,c.units); td(fr2,''); td(fr2,money(c.product)); td(fr2,money(c.sell)); td(fr2,money(c.charges)); td(fr2,money(c.landed)); td(fr2,''); td(fr2,''); td(fr2,'');
   f2.appendChild(fr2); t2.appendChild(f2); c2.appendChild(t2);
   var al=lndEl('button','act lnd-add','+ Add line');
   al.onclick=function(){ if(!sh.lines) sh.lines=[]; var last=sh.lines[sh.lines.length-1]; var nl={ id:uid(), box:last?last.box:((sh.boxes&&sh.boxes[0])?String(sh.boxes[0].no):''), client:last?last.client:'', style:'', units:0, cost:0, sell:0 }; sh.lines.push(nl); lndSave(); renderLanded(); var el=sheet.querySelector('[data-k="l-style-'+nl.id+'"]'); if(el) el.focus(); };
