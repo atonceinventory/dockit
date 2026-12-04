@@ -4759,8 +4759,10 @@ function renderLanded(){
       var g=lndEl('tr','grp'), gh=lndEl('th'); gh.colSpan=11; gh.appendChild(document.createTextNode(cl.name));
       if(cl.sell>0){ var lb=lndEl('label'), bk=lndEl('input','lnd-chk'); bk.type='checkbox'; bk.checked=!cl.recharge; bk.dataset.k='pr-bk-'+cl.key;
         bk.onchange=function(){ if(!sh.recharge) sh.recharge={};
-          if(bk.checked){ if(confirm('Add each item’s shipping to its price for '+cl.name+', so your margin stays the same?\n\nOK adds the shipping to the prices. Cancel keeps the prices as typed.')) ks.forEach(function(k){ var st=c.styles[k]; if(st.sell>0) setStyle(k,'sell',Math.round((st.sell+st.charges/st.units)*100)/100); }); sh.recharge[cl.key]=false; }
-          else sh.recharge[cl.key]=true;
+          /* no pop-up: ticking moves the shipping into the prices, unticking takes it back out, so the client pays the same either way */
+          var on=bk.checked;
+          ks.forEach(function(k){ var st=c.styles[k]; if(!(st.sell>0)) return; var ship=st.charges/st.units, v=Math.round((st.sell+(on?ship:-ship))*100)/100; if(v>0) setStyle(k,'sell',v); });
+          sh.recharge[cl.key]=!on;
           lndSave(); redraw(); };
         lb.appendChild(bk); lb.appendChild(document.createTextNode('Freight baked into my price')); gh.appendChild(lb); }
       g.appendChild(gh); tb.appendChild(g);
