@@ -4680,14 +4680,14 @@ function lndCalc(sh, optForce){
   o.product=0; o.sell=0; o.recharged=0; o.invoice=0; o.wear=[]; o.wearTotal=0;
   order.forEach(function(ck){
     var c=cl[ck], set=(sh.recharge||{})[ck];
-    c.recharge = (set===undefined) ? (sh.baked ? false : c.sell>0) : !!set;
+    c.recharge = false;   /* my price is what the client pays; freight sits in the landed cost, never on top */
     c.landed=c.product+c.charges;
     /* clients are charged per item, so the invoice is units x a price in whole cents */
     var invC=0; o.lines.forEach(function(r){ if((lndKey(r.l.client)||'(no client)')!==ck) return; var sl=lndNum(r.l.sell); r.paysUnit=(sl>0||c.recharge)?Math.round((sl+(c.recharge?r.perUnit:0))*100)/100:0; var lc=Math.round(r.units*r.paysUnit*100); r.invoice=lc/100; invC+=lc; var st=o.styles[ck+'|'+lndKey(r.l.style)]; if(st) st.invoice+=r.invoice; });
     c.invoice=invC/100; c.recharged=c.invoice-c.sell;
     c.margin=c.invoice-c.landed; c.marginPct=c.invoice>0?c.margin/c.invoice:0;
     o.product+=c.product; o.sell+=c.sell; o.recharged+=c.recharged; o.invoice+=c.invoice;
-    if(!c.recharge && c.charges>0.004 && !(c.sell>0)){ o.wear.push({ label:c.name+': shipping, duties and taxes not passed on', amt:c.charges }); o.wearTotal+=c.charges; }
+    if(!c.recharge && c.charges>0.004 && !(c.sell>0)){ o.wear.push({ label:c.name+': shipping on stock with no sell price', amt:c.charges }); o.wearTotal+=c.charges; }
     if(c.sampleCost>0.004){ o.wear.push({ label:c.name+': stock with no sell price (samples)', amt:c.sampleCost }); o.wearTotal+=c.sampleCost; }
     o.clients.push(c);
   });
@@ -4783,7 +4783,7 @@ function renderLanded(){
   tiles.appendChild(tile('Shipping', money(c.freight), c.pending?'awaiting a quote':(c.units>0?money(c.freight/c.units)+' a unit \u00b7 '+lndUsd(c.freightUSD):null),'exp'));
   tiles.appendChild(tile('Duties and taxes', money(c.extra+c.gst), (c.extra+c.gst)>0.004?money(c.extra)+' in costs \u00b7 '+money(c.gst)+' GST claimed back':'none on this shipment','exp'));
   tiles.appendChild(tile('Landed cost', money(c.landed), 'product plus charges'));
-  tiles.appendChild(tile('To invoice', money(c.invoice), money(c.sell)+' stock + '+money(c.recharged)+' charges passed on','clips'));
+  tiles.appendChild(tile('To invoice', money(c.invoice), 'what clients pay, freight included','clips'));
   tiles.appendChild(tile('Margin', money(c.margin), c.invoice>0?Math.round(1000*c.margin/c.invoice)/10+'% of what is invoiced':null, c.margin>=0?'pos':'neg'));
   tiles.appendChild(tile('GMC is wearing', money(c.wearTotal), c.wearTotal>0.004?'see the list below':'nothing on this shipment', c.wearTotal>0.004?'neg':'pos'));
   w.appendChild(tiles);
@@ -4806,9 +4806,9 @@ function renderLanded(){
     var keys=Object.keys(c.styles).filter(function(k){ return c.styles[k].units>0; });
     if(!keys.length) return;
     var card=lndEl('div','fin-card'); card.appendChild(lndEl('div','fin-ch','Pricing and margin'));
-    card.appendChild(lndEl('div','fin-gst-msg','One line per item, per unit, in AUD. Type your price or your margin % and the other fills in. Type what the client sells it for to see their margin. Freight is from: '+(c.opt.name||'the chosen option')+'.'));
+    card.appendChild(lndEl('div','fin-gst-msg','One line per item, per unit, in AUD. My price is what the client pays per item, freight included. Type the price or the margin % and the other fills in. Type what the client sells it for to see their margin. Freight is from: '+(c.opt.name||'the chosen option')+'.'));
     var t=lndEl('table','fin-table lnd-table lnd-price'); t.style.marginTop='8px';
-    t.innerHTML='<thead><tr><th>Item</th><th>Units</th><th>Factory cost</th><th>Shipping</th><th>Landed cost</th><th>My price</th><th>My margin %</th><th>My margin</th><th>Line total</th><th>Client sells for</th><th>Client margin</th></tr></thead>';
+    t.innerHTML='<thead><tr><th>Item</th><th>Units</th><th>Factory cost</th><th>Shipping</th><th>Landed cost</th><th>My price to client</th><th>My margin %</th><th>My margin</th><th>Line total</th><th>Client sells for</th><th>Client margin</th></tr></thead>';
     var tb=lndEl('tbody');
     function setStyle(k, field, v){ (sh.lines||[]).forEach(function(l){ if(((lndKey(l.client)||'(no client)')+'|'+lndKey(l.style))===k) l[field]=v; }); }
     function cellIn(key, value, ph, fn){ var i=lndEl('input','lnd-in'); i.dataset.k=key; i.autocomplete='off'; i.inputMode='decimal'; i.value=value; i.placeholder=ph; i.onchange=function(){ fn(lndNum(i.value), i.value.trim()===''); lndSave(); redraw(); }; i.onkeydown=function(e){ if(e.key==='Enter') i.blur(); }; return i; }
@@ -4817,14 +4817,6 @@ function renderLanded(){
     c.clients.forEach(function(cl){
       var ks=keys.filter(function(k){ return c.styles[k].ckey===cl.key; }); if(!ks.length) return;
       var g=lndEl('tr','grp'), gh=lndEl('th'); gh.colSpan=11; gh.appendChild(document.createTextNode(cl.name));
-      if(cl.sell>0){ var lb=lndEl('label'), bk=lndEl('input','lnd-chk'); bk.type='checkbox'; bk.checked=!cl.recharge; bk.dataset.k='pr-bk-'+cl.key;
-        bk.onchange=function(){ if(!sh.recharge) sh.recharge={};
-          /* no pop-up: ticking moves the shipping into the prices, unticking takes it back out, so the client pays the same either way */
-          var on=bk.checked;
-          ks.forEach(function(k){ var st=c.styles[k]; if(!(st.sell>0)) return; var ship=st.charges/st.units, v=Math.round((st.sell+(on?ship:-ship))*100)/100; if(v>0) setStyle(k,'sell',v); });
-          sh.recharge[cl.key]=!on;
-          lndSave(); redraw(); };
-        lb.appendChild(bk); lb.appendChild(document.createTextNode('Freight baked into my price')); gh.appendChild(lb); }
       g.appendChild(gh); tb.appendChild(g);
       var retail=0, cm=0, hasR=false;
       ks.forEach(function(k){
@@ -4834,7 +4826,6 @@ function renderLanded(){
         var fc=td(tr, money(st.costAud),'calc'); if(c.cfx!==1) fc.appendChild(lndEl('span','sub',lndUsd(st.cost)+' at '+c.fx));
         td(tr, money(ship),'calc'); td(tr, money(landed),'calc');
         var pc2=td(tr, cellIn('pr-p-'+k, st.sell?String(st.sell):'', '0', function(v){ setStyle(k,'sell',Math.round(v*100)/100); }));
-        if(cl.recharge && st.sell>0){ pc2.className='calc'; pc2.appendChild(lndEl('span','sub','+ '+money(ship)+' freight = '+money(pays))); }
         td(tr, cellIn('pr-m-'+k, pays>0?String(Math.round((pays-landed)/pays*1000)/10):'', '%', function(v, blank){ if(blank) return; var m=v/100; if(!(m<0.95)) return; var want=landed/(1-m); setStyle(k,'sell',Math.round((want-(cl.recharge?ship:0))*100)/100); }));
         td(tr, pays>0?money(pays-landed):'—','calc'+(pays>0 && pays<landed?' lnd-up':''));
         td(tr, pays>0?money(st.invoice):'—','calc');
@@ -4989,19 +4980,16 @@ function renderLanded(){
   /* clients */
   var c3=lndEl('div','fin-card'); c3.appendChild(lndEl('div','fin-ch','What each client owes'));
   var t3=lndEl('table','fin-table lnd-table');
-  t3.innerHTML='<thead><tr><th>Client</th><th>Units</th><th>Product cost</th><th>Shipping, duties, taxes</th><th>Landed cost</th><th>Sell total</th><th>Pass charges on</th><th>To invoice</th><th>Margin</th><th>Margin %</th></tr></thead>';
+  t3.innerHTML='<thead><tr><th>Client</th><th>Units</th><th>Product cost</th><th>Shipping, duties, taxes</th><th>Landed cost</th><th>To invoice</th><th>Margin</th><th>Margin %</th></tr></thead>';
   var b3=lndEl('tbody');
   c.clients.forEach(function(cl){
     var tr=lndEl('tr'); tr.appendChild(lndEl('th',null,cl.name));
-    td(tr, cl.units,'calc'); td(tr, money(cl.product),'calc'); td(tr, money(cl.charges),'calc'); td(tr, money(cl.landed),'calc'); td(tr, money(cl.sell),'calc');
-    var ck=lndEl('input','lnd-chk'); ck.type='checkbox'; ck.checked=cl.recharge; ck.dataset.k='c-re-'+cl.key; ck.setAttribute('aria-label','Pass charges on to '+cl.name);
-    ck.onchange=function(){ if(!sh.recharge) sh.recharge={}; sh.recharge[cl.key]=ck.checked; lndSave(); redraw(); };
-    td(tr, ck,'calc');
+    td(tr, cl.units,'calc'); td(tr, money(cl.product),'calc'); td(tr, money(cl.charges),'calc'); td(tr, money(cl.landed),'calc');
     td(tr, money(cl.invoice),'calc'); td(tr, money(cl.margin),'calc'+(cl.margin<0?' lnd-up':'')); td(tr, cl.invoice>0?(Math.round(cl.marginPct*1000)/10).toFixed(1)+'%':'—','calc');
     b3.appendChild(tr);
   });
   t3.appendChild(b3);
-  var f3=lndEl('tfoot'), fr3=lndEl('tr'); fr3.appendChild(lndEl('th',null,'Total')); td(fr3,c.units); td(fr3,money(c.product)); td(fr3,money(c.charges)); td(fr3,money(c.landed)); td(fr3,money(c.sell)); td(fr3,''); td(fr3,money(c.invoice)); td(fr3,money(c.margin)); td(fr3,c.invoice>0?(Math.round(1000*c.margin/c.invoice)/10).toFixed(1)+'%':'—');
+  var f3=lndEl('tfoot'), fr3=lndEl('tr'); fr3.appendChild(lndEl('th',null,'Total')); td(fr3,c.units); td(fr3,money(c.product)); td(fr3,money(c.charges)); td(fr3,money(c.landed)); td(fr3,money(c.invoice)); td(fr3,money(c.margin)); td(fr3,c.invoice>0?(Math.round(1000*c.margin/c.invoice)/10).toFixed(1)+'%':'—');
   f3.appendChild(fr3); t3.appendChild(f3); c3.appendChild(t3); w.appendChild(c3);
 
   /* wearing + next time */
@@ -5024,7 +5012,6 @@ function renderLanded(){
     row('Landed cost, whole shipment', function(x){ return x.landed; }, { bold:1, mark:1 });
     row('Difference vs '+(opts[0].name||'the first option'), function(x){ return x.landed-base.landed; }, { diff:1 });
     base.clients.forEach(function(cl,i){ row(cl.name+': shipping share', function(x){ return x.clients[i]?x.clients[i].charges:0; }, { skipSame:0 }); });
-    base.clients.forEach(function(cl,i){ if(cl.invoice>0.004) row(cl.name+': total to invoice', function(x){ return x.clients[i]?x.clients[i].invoice:0; }); });
     row('Costs GMC is wearing', function(x){ return x.wearTotal; });
     row('Margin', function(x){ return x.margin; });
     t.appendChild(tb); card.appendChild(t); w.appendChild(card);
@@ -5034,13 +5021,13 @@ function renderLanded(){
     var opts=lndOpts(sh), cs=opts.map(function(o){ return lndCalc(sh, o.id); }), base=cs[0];
     var keys=Object.keys(base.styles).filter(function(k){ return base.styles[k].units>0; });
     if(!keys.length) return;
-    var metric=LND.metric||'landed';
+    var metric=(LND.metric==='ship')?'ship':'landed';
     var M={ landed:['Landed cost','What each item costs you landed: factory cost plus its share of the shipping.'],
             ship:['Shipping only','Just the shipping, duties and taxes on each item.'],
             pays:['Client pays','What the client pays per item: sell price plus the shipping passed on to them.'] };
     var card=lndEl('div','fin-card'); card.appendChild(lndEl('div','fin-ch','Cost per item by freight option'));
     var pills=lndEl('div','lnd-pills');
-    ['landed','ship','pays'].forEach(function(m){ var bt=lndEl('button','lnd-pill'+(metric===m?' on':''),M[m][0]); bt.onclick=function(){ LND.metric=m; var y=window.scrollY; renderLanded(); window.scrollTo(0,y); }; pills.appendChild(bt); });
+    ['landed','ship'].forEach(function(m){ var bt=lndEl('button','lnd-pill'+(metric===m?' on':''),M[m][0]); bt.onclick=function(){ LND.metric=m; var y=window.scrollY; renderLanded(); window.scrollTo(0,y); }; pills.appendChild(bt); });
     card.appendChild(pills);
     card.appendChild(lndEl('div','fin-gst-msg',M[metric][1]+' Per unit, in AUD. Items that cost the same on every option are greyed out.'));
     var t=lndEl('table','fin-table lnd-table lnd-items'); t.style.marginTop='8px';
@@ -5087,10 +5074,6 @@ function renderLanded(){
     if(pc.kg>0 && c.kg>0 && pc.freight>0 && c.freight>0){ var d2=c.freight/c.kg-pc.freight/pc.kg; note('Freight per kg vs '+pn+' ('+money(pc.freight/pc.kg)+')', (d2>0?'+':'−')+finMoney(Math.abs(d2),2), d2>0.004?'lnd-up':(d2<-0.004?'lnd-down':null)); }
     Object.keys(c.styles).forEach(function(k){ var s=c.styles[k], p=pc.styles[k]; if(p && s.units>0 && p.units>0 && Math.abs(s.cost-p.cost)>0.004){ var d3=s.cost-p.cost; note((s.style||'Style')+' ('+s.client+'): factory cost vs '+pn+' ('+money(p.cost)+')', (d3>0?'+':'−')+finMoney(Math.abs(d3),2), d3>0?'lnd-up':'lnd-down'); } });
   }
-  c.clients.forEach(function(cl){
-    if(cl.recharge || !(cl.sell>0)) return;
-    Object.keys(c.styles).forEach(function(k){ var s=c.styles[k]; if(k.indexOf(cl.key+'|')!==0 || !(s.units>0) || !(s.sell>0) || !(s.charges>0.004)) return; note((s.style||'Style')+' ('+cl.name+'): price that covers its shipping share (now '+money(s.sell)+')', money(s.sell+s.charges/s.units)); });
-  });
   if(!notes){ var ln=lndEl('li','tot'); ln.appendChild(lndEl('span',null,'Once the charges are in, this shows what shipping costs per unit and per kg, and how it compares with the order before.')); ul2.appendChild(ln); }
   else if(!pc){ var lf=lndEl('li','tot'); lf.appendChild(lndEl('span',null,'This is the first shipment, so there is nothing to compare with yet. The next one will show what went up or down.')); lf.style.fontWeight='400'; ul2.appendChild(lf); }
   c5.appendChild(ul2); two.appendChild(c5);
