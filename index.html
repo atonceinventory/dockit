@@ -2311,7 +2311,7 @@ function subscribe(){
   // shared document (everyone)
   fbUnsub = docRefShared().onSnapshot({ includeMetadataChanges:false },
     function(snap){
-      lndSynced = true; if((S.landedSeed||0)<4) setTimeout(function(){ if((S.landedSeed||0)<4 && S.page==='landed') render(); }, 60);
+      lndSynced = true; if((S.landedSeed||0)<5) setTimeout(function(){ if((S.landedSeed||0)<5 && S.page==='landed') render(); }, 60);
       if(!snap.exists){ pushRemote(true); return; }        // seed from this device
       var row = snap.data();
       if(row && row.device === DEVICE_ID){ setSync('ok'); return; }
@@ -4546,7 +4546,7 @@ function lndSorted(){ return (S.landed||[]).slice().sort(function(a,b){ return S
 function lndSeed(){
   /* v2: CB01 as packed by the factory (packing list and box sizes from 3 Dec 2026) */
   var seedV=S.landedSeed||0;
-  if(seedV>=4) return;
+  if(seedV>=5) return;
   if(fbConfigured() && fbUser && isMember() && !lndSynced) return;   /* wait for the shared copy first */
   if(!S.landed) S.landed=[];
   if(seedV<2){
@@ -4579,7 +4579,30 @@ function lndSeed(){
       { id:uid(), name:'Tees, totes and 1 towel box by air, 2 by sea', parts:[ P('Tees and totes by air',630,[tb.id]), P('Towel box 1 by air',222,towels.slice(0,1)), P('Towel boxes 2 and 3 by sea',180,towels.slice(1)) ] } ];
     c4.plan=c4.options[0].id; c4.fx=0.662; c4.split='chargeable'; c4.freight=0; delete c4.seaRate;
   }
-  S.landedSeed=4; saveLocal(); pushRemote(true);
+  /* v5 (4 Dec 2026): a fourth option, all Solis by sea and the rest by air, waiting on a quote. The shared tee and tote
+     cartons are split into a Solis row and a Romeo + GMC row (weight shared by unit count, so nothing else changes),
+     and the second option becomes the one in use. */
+  var c5=S.landed.filter(function(x){ return x.id==='cb01'; })[0];
+  if(c5 && c5.options && c5.options.length){
+    var isSolis=function(l){ return lndKey(l.client)==='solis'; };
+    var solisIds=(c5.boxes||[]).filter(function(b){ return ['1','2','3'].indexOf(String(b.no))!==-1; }).map(function(b){ return b.id; }), restIds=[];
+    var row=(c5.boxes||[]).filter(function(b){ return String(b.no)==='4-6'; })[0];
+    if(row){
+      var su=0, ru=0; (c5.lines||[]).forEach(function(l){ if(String(l.box)!=='4-6') return; if(isSolis(l)) su+=lndNum(l.units); else ru+=lndNum(l.units); });
+      if(su>0 && ru>0){
+        var kg=lndNum(row.kg), ka=Math.round(kg*su/(su+ru)*100)/100;
+        var ba={ id:uid(), no:'4-6 Solis', n:0, kg:ka, l:0, w:0, h:0 }, bb={ id:uid(), no:'4-6 Romeo + GMC', n:0, kg:Math.round((kg-ka)*100)/100, l:0, w:0, h:0 };
+        c5.boxes.splice(c5.boxes.indexOf(row), 1, ba, bb);
+        (c5.lines||[]).forEach(function(l){ if(String(l.box)==='4-6') l.box=isSolis(l)?ba.no:bb.no; });
+        c5.options.forEach(function(o){ (o.parts||[]).forEach(function(pt){ var ix=(pt.boxes||[]).indexOf(row.id); if(ix!==-1) pt.boxes.splice(ix, 1, ba.id, bb.id); }); });
+        solisIds.push(ba.id); restIds.push(bb.id);
+      } else if(su>0) solisIds.push(row.id); else restIds.push(row.id);
+    }
+    if(!c5.options.some(function(o){ return /solis/i.test(o.name||''); }))
+      c5.options.push({ id:uid(), name:'All Solis by sea, rest by air', parts:[{ id:uid(), label:'All Solis by sea', amt:0, boxes:solisIds }, { id:uid(), label:'Romeo and GMC by air', amt:0, boxes:restIds }] });
+    if(c5.options[1]) c5.plan=c5.options[1].id;
+  }
+  S.landedSeed=5; saveLocal(); pushRemote(true);
 }
 /* all the sums for one shipment */
 function lndOpts(sh){
@@ -4595,7 +4618,8 @@ function lndCalc(sh, optForce){
   var opts=lndOpts(sh), opt=opts.filter(function(x){ return x.id===(optForce||sh.plan); })[0]||opts[0];
   var fx=lndNum(sh.fx)>0?lndNum(sh.fx):1;
   var o={ boxes:[], lines:[], clients:[], styles:{}, warn:[], opt:opt, fx:fx };
-  var extra=lndNum(sh.duties)+lndNum(sh.taxes)+lndNum(sh.other);
+  var extra=lndNum(sh.duties)+lndNum(sh.other);   /* import GST is claimed back, so it is not a cost */
+  o.gst=lndNum(sh.taxes);
   var cfx=(sh.costCur==='USD')?fx:1;   /* factory costs typed in USD are converted to AUD */
   o.cfx=cfx;
   var mode=sh.split||'actual', bx={};
@@ -4631,14 +4655,16 @@ function lndCalc(sh, optForce){
     var list=pt.all?stocked:o.boxes.filter(function(r){ return (pt.boxes||[]).indexOf(r.b.id)!==-1; });
     spread(aud, list, (pt.label||('Freight line '+(i+1)))+' ('+lndUsd(amt)+')');
   });
-  spread(extra, stocked, 'Duties, taxes and other charges');
+  spread(extra, stocked, 'Duties and other charges');
+  o.pending=!(opt.parts||[]).length || (opt.parts||[]).some(function(pt){ return !(lndNum(pt.amt)>0); });
+  if(o.pending && opts.length>1) o.warn.push('The freight option in use, '+(opt.name||'this option')+', has a line with no quote yet, so its shipping is not complete.');
   var nw=Object.keys(noW);
   if(nw.length) o.warn.push((nw.length===1?'Box ':'Boxes ')+nw.join(' and ')+' '+(nw.length===1?'has':'have')+' no weight yet, so the charges covering '+(nw.length===1?'it are':'them are')+' spread evenly per unit for now.');
   if(loose) o.warn.push(loose+' line'+(loose===1?' has':'s have')+' no box yet, so '+(loose===1?'it carries':'they carry')+' no shipping for now.');
   var sum=0; o.boxes.forEach(function(r){ r.perUnit=r.units>0?r.charges/r.units:0; sum+=r.charges; });
   o.charges=sum;
   o.lines.forEach(function(r){ if(r.box){ r.perUnit=r.box.perUnit; r.charges=r.units*r.perUnit; } });
-  if(!(o.freight+extra) && totalUnits>0) o.warn.push('No freight, duties or taxes entered yet, so the landed cost is just the factory cost.');
+  if(!(o.freight+extra) && totalUnits>0 && !(o.pending && opts.length>1)) o.warn.push('No freight or duties entered yet, so the landed cost is just the factory cost.');
   var tw2=0; o.boxes.forEach(function(r){ tw2+=r.kg; }); o.kg=tw2;
   var cl={}, order=[];
   o.lines.forEach(function(r){
@@ -4741,6 +4767,40 @@ function renderLanded(){
   c.warn.forEach(function(t){ w.appendChild(lndEl('div','fin-warn',t)); });
   if(c.over.length){ w.appendChild(lndEl('div','fin-warn','Packed vs ordered: '+c.over.map(function(x){ return x.style+' '+(x.d>0?'+':'\u2212')+Math.abs(x.d); }).join(', ')+'. Net '+(c.overUnits>=0?'+':'\u2212')+Math.abs(c.overUnits)+' units, '+finMoney(Math.abs(c.overCost),2)+' at factory cost. Check whether the factory is charging for the difference.')); }
 
+  /* switch the freight option right at the top to see what it does to the numbers */
+  (function(){
+    var opts=lndOpts(sh); if(opts.length<2) return;
+    var wrap=lndEl('div','lnd-pills'); wrap.style.alignItems='center';
+    var lab=lndEl('span',null,'Freight option:'); lab.style.cssText='font-size:12px;font-weight:700;margin-right:4px'; wrap.appendChild(lab);
+    opts.forEach(function(o,i){ var pend=!(o.parts||[]).length || (o.parts||[]).some(function(pt){ return !(lndNum(pt.amt)>0); });
+      var bt=lndEl('button','lnd-pill lnd-optpill'+(sh.plan===o.id?' on':''),(o.name||('Option '+(i+1)))+(pend?' (awaiting quote)':'')); bt.onclick=function(){ sh.plan=o.id; lndSave(); var y=window.scrollY; renderLanded(); window.scrollTo(0,y); }; wrap.appendChild(bt); });
+    w.appendChild(wrap);
+  })();
+  /* tiles */
+  function tile(label, val, sub, cls){ var t=lndEl('div','fin-tile'+(cls?' '+cls:'')); t.appendChild(lndEl('div','fin-tl',label)); t.appendChild(lndEl('div','fin-tv',val)); if(sub) t.appendChild(lndEl('div','fin-ts',sub)); return t; }
+  var tiles=lndEl('div','fin-tiles');
+  tiles.appendChild(tile('Product cost', money(c.product), c.units+' units at factory cost','blanks'));
+  tiles.appendChild(tile('Shipping', money(c.freight), c.pending?'awaiting a quote':(c.units>0?money(c.freight/c.units)+' a unit \u00b7 '+lndUsd(c.freightUSD):null),'exp'));
+  tiles.appendChild(tile('Duties and taxes', money(c.extra+c.gst), (c.extra+c.gst)>0.004?money(c.extra)+' in costs \u00b7 '+money(c.gst)+' GST claimed back':'none on this shipment','exp'));
+  tiles.appendChild(tile('Landed cost', money(c.landed), 'product plus charges'));
+  tiles.appendChild(tile('To invoice', money(c.invoice), money(c.sell)+' stock + '+money(c.recharged)+' charges passed on','clips'));
+  tiles.appendChild(tile('Margin', money(c.margin), c.invoice>0?Math.round(1000*c.margin/c.invoice)/10+'% of what is invoiced':null, c.margin>=0?'pos':'neg'));
+  tiles.appendChild(tile('GMC is wearing', money(c.wearTotal), c.wearTotal>0.004?'see the list below':'nothing on this shipment', c.wearTotal>0.004?'neg':'pos'));
+  w.appendChild(tiles);
+  /* running totals across every order */
+  (function(){
+    var n=0, inv=0, mar=0, wear=0, shipped=0;
+    all.forEach(function(x){ var k=(x.id===sh.id)?c:lndCalc(x); if(!(k.units>0)) return; n++; if(x.shipped) shipped++; inv+=k.invoice; mar+=k.margin; wear+=k.wearTotal; });
+    if(!n) return;
+    var hd=lndEl('div','fin-ch','All orders so far'); hd.style.margin='14px 0 8px'; w.appendChild(hd);
+    var tl=lndEl('div','fin-tiles');
+    tl.appendChild(tile('Orders', String(n), shipped+' shipped \u00b7 '+(n-shipped)+' in progress'));
+    tl.appendChild(tile('Total invoiced', money(inv), 'across all orders','clips'));
+    tl.appendChild(tile('Total GMC margin', money(mar), inv>0?Math.round(1000*mar/inv)/10+'% of everything invoiced':null, mar>=0?'pos':'neg'));
+    tl.appendChild(tile('Total worn by GMC', money(wear), 'samples and costs not covered', wear>0.004?'neg':'pos'));
+    w.appendChild(tl);
+  })();
+
   /* pricing and margin: one line per item, grouped by client, tallied to the cent */
   (function(){
     var keys=Object.keys(c.styles).filter(function(k){ return c.styles[k].units>0; });
@@ -4802,17 +4862,6 @@ function renderLanded(){
     card.appendChild(ul); w.appendChild(card);
   })();
 
-  /* tiles */
-  function tile(label, val, sub, cls){ var t=lndEl('div','fin-tile'+(cls?' '+cls:'')); t.appendChild(lndEl('div','fin-tl',label)); t.appendChild(lndEl('div','fin-tv',val)); if(sub) t.appendChild(lndEl('div','fin-ts',sub)); return t; }
-  var tiles=lndEl('div','fin-tiles');
-  tiles.appendChild(tile('Product cost', money(c.product), c.units+' units at factory cost','blanks'));
-  tiles.appendChild(tile('Shipping, duties, taxes', money(c.charges), c.units>0?money(c.charges/c.units)+' a unit on average':null,'exp'));
-  tiles.appendChild(tile('Landed cost', money(c.landed), 'product plus charges'));
-  tiles.appendChild(tile('To invoice', money(c.invoice), money(c.sell)+' stock + '+money(c.recharged)+' charges passed on','clips'));
-  tiles.appendChild(tile('Margin', money(c.margin), c.invoice>0?Math.round(1000*c.margin/c.invoice)/10+'% of what is invoiced':null, c.margin>=0?'pos':'neg'));
-  tiles.appendChild(tile('GMC is wearing', money(c.wearTotal), c.wearTotal>0.004?'see the list below':'nothing on this shipment', c.wearTotal>0.004?'neg':'pos'));
-  w.appendChild(tiles);
-
   /* shipment details */
   var c0=lndEl('div','fin-card'); c0.appendChild(lndEl('div','fin-ch','Shipment and charges'));
   var form=lndEl('div','lnd-form');
@@ -4829,7 +4878,7 @@ function renderLanded(){
   pl.onchange=function(){ sh.plan=pl.value; lndSave(); redraw(); };
   field('Going with', pl);
   field('Duties (AUD)', inp(sh,'duties','s-duties','num'));
-  field('Taxes (AUD)', inp(sh,'taxes','s-taxes','num'));
+  field('Import GST (AUD, claimed back)', inp(sh,'taxes','s-taxes','num'));
   field('Other charges (AUD)', inp(sh,'other','s-other','num'));
   var sp=lndEl('select','lnd-in'); sp.dataset.k='s-split';
   [['actual','Box weight'],['chargeable','Chargeable weight (greater of weight and cubic)'],['units','Evenly per unit']].forEach(function(o){ var op=lndEl('option',null,o[1]); op.value=o[0]; if((sh.split||'actual')===o[0]) op.selected=true; sp.appendChild(op); });
@@ -4960,7 +5009,7 @@ function renderLanded(){
   (function(){
     var opts=lndOpts(sh); if(opts.length<2) return;
     var cs=opts.map(function(o){ return lndCalc(sh, o.id); }), base=cs[0];
-    var best=0; cs.forEach(function(x,i){ if(x.landed<cs[best].landed-0.004) best=i; });
+    var best=-1; cs.forEach(function(x,i){ if(x.pending) return; if(best===-1 || x.landed<cs[best].landed-0.004) best=i; });
     var card=lndEl('div','fin-card'); card.appendChild(lndEl('div','fin-ch','Freight options compared'));
     card.appendChild(lndEl('div','fin-gst-msg','All in AUD at 1 AUD = US$'+c.fx+'. Green is the cheapest landed cost. The rest of the page is using: '+(c.opt.name||'the first option')+'.'));
     var t=lndEl('table','fin-table lnd-table'); t.style.marginTop='8px';
@@ -4968,10 +5017,10 @@ function renderLanded(){
     opts.forEach(function(o,i){ var h=lndEl('th',i===best?'lnd-best':null,(o.name||('Option '+(i+1)))); h.style.whiteSpace='normal'; h.style.maxWidth='190px'; hr.appendChild(h); });
     th.appendChild(hr); t.appendChild(th);
     var tb=lndEl('tbody');
-    function row(label, fn, o){ o=o||{}; var vals=cs.map(fn); if(o.skipSame && vals.every(function(v){ return Math.abs(v-vals[0])<0.005; })) return; var tr=lndEl('tr'); tr.appendChild(lndEl('th',null,label)); vals.forEach(function(v,i){ var txt=o.usd?lndUsd(v):(o.diff?(i===0?'—':(Math.abs(v)<0.005?'same':(v>0?'+':'−')+finMoney(Math.abs(v),2))):money(v)); var cls='calc'; if(o.diff && i>0 && Math.abs(v)>=0.005) cls+=(v<0?' lnd-down':' lnd-up'); else if(i===best && o.mark) cls+=' lnd-best'; td(tr, txt, cls); }); if(o.bold) tr.style.fontWeight='800'; tb.appendChild(tr); }
+    function row(label, fn, o){ o=o||{}; var vals=cs.map(fn); if(o.skipSame && vals.every(function(v){ return Math.abs(v-vals[0])<0.005; })) return; var tr=lndEl('tr'); tr.appendChild(lndEl('th',null,label)); vals.forEach(function(v,i){ if(cs[i].pending){ var pd=td(tr, label==='Freight as quoted'?'awaiting quote':'\u2014','calc'); pd.style.color='var(--fg-mut)'; return; } var txt=o.usd?lndUsd(v):(o.diff?(i===0?'—':(Math.abs(v)<0.005?'same':(v>0?'+':'−')+finMoney(Math.abs(v),2))):money(v)); var cls='calc'; if(o.diff && i>0 && Math.abs(v)>=0.005) cls+=(v<0?' lnd-down':' lnd-up'); else if(i===best && o.mark) cls+=' lnd-best'; td(tr, txt, cls); }); if(o.bold) tr.style.fontWeight='800'; tb.appendChild(tr); }
     row('Freight as quoted', function(x){ return x.freightUSD; }, { usd:1 });
     row('Freight in AUD', function(x){ return x.freight; }, { bold:1 });
-    if(c.extra>0.004) row('Plus duties, taxes, other', function(x){ return x.extra; });
+    if(c.extra>0.004) row('Plus duties and other charges', function(x){ return x.extra; });
     row('Landed cost, whole shipment', function(x){ return x.landed; }, { bold:1, mark:1 });
     row('Difference vs '+(opts[0].name||'the first option'), function(x){ return x.landed-base.landed; }, { diff:1 });
     base.clients.forEach(function(cl,i){ row(cl.name+': shipping share', function(x){ return x.clients[i]?x.clients[i].charges:0; }, { skipSame:0 }); });
@@ -4996,9 +5045,9 @@ function renderLanded(){
     card.appendChild(lndEl('div','fin-gst-msg',M[metric][1]+' Per unit, in AUD. Items that cost the same on every option are greyed out.'));
     var t=lndEl('table','fin-table lnd-table lnd-items'); t.style.marginTop='8px';
     var th=lndEl('thead'), h1=lndEl('tr'); h1.appendChild(lndEl('th',null,'Item'));
-    opts.forEach(function(o,i){ var e=lndEl('th','opt'+(sh.plan===o.id?' on':'')); e.appendChild(document.createTextNode(o.name||('Option '+(i+1)))); e.appendChild(lndEl('span','sub',lndUsd(cs[i].freightUSD)+(sh.plan===o.id?' · going with':''))); h1.appendChild(e); });
+    opts.forEach(function(o,i){ var e=lndEl('th','opt'+(sh.plan===o.id?' on':'')); e.appendChild(document.createTextNode(o.name||('Option '+(i+1)))); e.appendChild(lndEl('span','sub',(cs[i].pending?'awaiting quote':lndUsd(cs[i].freightUSD))+(sh.plan===o.id?' · going with':''))); h1.appendChild(e); });
     th.appendChild(h1); t.appendChild(th);
-    function val(x, k){ var y=x.styles[k]; if(!y || !(y.units>0)) return null; var ship=y.charges/y.units; if(metric==='ship') return ship; if(metric==='landed') return (y.product+y.charges)/y.units; if(!(y.sell>0)) return null; var cl=x.clients.filter(function(q){ return q.key===k.split('|')[0]; })[0]; return y.sell+(cl && cl.recharge?ship:0); }
+    function val(x, k){ if(x.pending) return null; var y=x.styles[k]; if(!y || !(y.units>0)) return null; var ship=y.charges/y.units; if(metric==='ship') return ship; if(metric==='landed') return (y.product+y.charges)/y.units; if(!(y.sell>0)) return null; var cl=x.clients.filter(function(q){ return q.key===k.split('|')[0]; })[0]; return y.sell+(cl && cl.recharge?ship:0); }
     var tb=lndEl('tbody');
     keys.forEach(function(k){
       var s0=base.styles[k], vals=cs.map(function(x){ return val(x,k); }), nums=vals.filter(function(v){ return v!==null; });
@@ -5016,7 +5065,7 @@ function renderLanded(){
     });
     t.appendChild(tb);
     if(metric!=='pays'){ var tf=lndEl('tfoot'), fr=lndEl('tr'); fr.appendChild(lndEl('th',null,'Average per unit, all '+base.units+' items'));
-      cs.forEach(function(x){ var d=lndEl('td','opt', x.units>0?money((metric==='ship'?x.charges:x.landed)/x.units):'—'); fr.appendChild(d); }); tf.appendChild(fr); t.appendChild(tf); }
+      cs.forEach(function(x){ var d=lndEl('td','opt', (x.units>0 && !x.pending)?money((metric==='ship'?x.charges:x.landed)/x.units):'—'); fr.appendChild(d); }); tf.appendChild(fr); t.appendChild(tf); }
     card.appendChild(t); w.appendChild(card);
   })();
   var two=lndEl('div','lnd-two');
@@ -5062,7 +5111,7 @@ function renderLanded(){
   });
   tR.appendChild(bR); cR.appendChild(tR); w.appendChild(cR);
 
-  if(sh.shipped){ w.classList.add('lnd-lock'); Array.prototype.forEach.call(w.querySelectorAll('.lnd-in,.lnd-chk,.lnd-rm,.lnd-add'), function(el){ el.disabled=true; }); }
+  if(sh.shipped){ w.classList.add('lnd-lock'); Array.prototype.forEach.call(w.querySelectorAll('.lnd-in,.lnd-chk,.lnd-rm,.lnd-add,.lnd-optpill'), function(el){ el.disabled=true; }); }
   sheet.appendChild(w);
 }
 function renderFinance(){
