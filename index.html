@@ -749,11 +749,28 @@ select.lnd-in{height:32px;padding:3px 6px;line-height:1.3;-webkit-appearance:men
 .lnd-cov label{display:inline-flex;align-items:center;gap:4px;font-size:12px;white-space:nowrap}
 .lnd-cov .lnd-chk{width:16px;height:16px}
 .lnd-best{color:#1e7a3c;font-weight:800}
+.lnd-pills{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 4px}
+.lnd-pill{font:inherit;font-size:12px;font-weight:700;padding:6px 14px;border:1px solid #9aa0b8;background:#fff;color:#14264a;border-radius:999px;cursor:pointer}
+.lnd-pill.on{background:#14264a;color:#fff;border-color:#14264a}
+.lnd .lnd-items th,.lnd .lnd-items td{padding:10px 12px;vertical-align:top}
+.lnd-items tbody tr:nth-child(even){background:rgba(20,38,74,.045)}
+.lnd-items thead th.opt{white-space:normal;min-width:118px;max-width:180px;text-align:right;line-height:1.35;text-transform:none;letter-spacing:0;font-size:12px;color:#14264a;vertical-align:bottom}
+.lnd-items thead th.opt.on{color:#1e7a3c}
+.lnd-items td.opt{text-align:right;border-left:1px solid var(--line);white-space:nowrap}
+.lnd-items .big{font-size:15px;font-weight:700}
+.lnd-items .sub{display:block;font-size:11px;font-weight:400;color:var(--fg-mut);margin-top:2px;white-space:normal}
+.lnd-items .sub.up{color:#a32222}.lnd-items .sub.down{color:#1e7a3c;font-weight:700}
+.lnd-items tbody th{text-align:left;font-weight:700;font-size:13px;white-space:normal;min-width:170px}
+.lnd-items tr.same td.opt .big{font-weight:400;color:var(--fg-mut)}
+.lnd-items tfoot td.opt{border-left:1px solid var(--line)}
 .lnd-lock .lnd-in:disabled{background:#eef0f6;color:#14264a;opacity:1}
 @media (max-width:700px){
   .lnd-form{grid-template-columns:repeat(2,minmax(0,1fr))}
   .lnd-two{grid-template-columns:1fr}
   .lnd-in,.lnd-sel{font-size:16px}
+  .lnd-items tbody th{min-width:128px}
+  .lnd .lnd-items th,.lnd .lnd-items td{padding:9px 8px}
+  .lnd-items thead th.opt{min-width:96px}
 }
 @media (max-width:720px){
   .fin-tiles{grid-template-columns:repeat(2,1fr)}
@@ -4882,37 +4899,43 @@ function renderLanded(){
     row('Margin', function(x){ return x.margin; });
     t.appendChild(tb); card.appendChild(t); w.appendChild(card);
   })();
-  /* cost per item under every freight option */
+  /* cost per item under every freight option: one number per cell, pick what the number is */
   (function(){
     var opts=lndOpts(sh), cs=opts.map(function(o){ return lndCalc(sh, o.id); }), base=cs[0];
     var keys=Object.keys(base.styles).filter(function(k){ return base.styles[k].units>0; });
     if(!keys.length) return;
+    var metric=LND.metric||'landed';
+    var M={ landed:['Landed cost','What each item costs you landed: factory cost plus its share of the shipping.'],
+            ship:['Shipping only','Just the shipping, duties and taxes on each item.'],
+            pays:['Client pays','What the client pays per item: sell price plus the shipping passed on to them.'] };
     var card=lndEl('div','fin-card'); card.appendChild(lndEl('div','fin-ch','Cost per item by freight option'));
-    card.appendChild(lndEl('div','fin-gst-msg','Per unit, in AUD. Shipping is that item’s share of the freight, duties and taxes. Landed is factory cost plus shipping. Client pays is the sell price plus the shipping passed on to them.'));
-    var t=lndEl('table','fin-table lnd-table'); t.style.marginTop='8px';
-    var th=lndEl('thead'), h1=lndEl('tr'), h2=lndEl('tr');
-    ['Item','Units','Factory cost','Sell price'].forEach(function(x){ var e=lndEl('th',null,x); e.rowSpan=2; e.style.verticalAlign='bottom'; h1.appendChild(e); });
-    opts.forEach(function(o,i){ var e=lndEl('th',sh.plan===o.id?'lnd-best':null,(o.name||('Option '+(i+1)))+' · '+lndUsd(cs[i].freightUSD)); e.colSpan=3; e.style.whiteSpace='normal'; e.style.textAlign='center'; e.style.borderLeft='2px solid #6a6d82'; h1.appendChild(e);
-      ['Shipping','Landed','Client pays'].forEach(function(x,j){ var f=lndEl('th',null,x); if(j===0) f.style.borderLeft='2px solid #6a6d82'; h2.appendChild(f); }); });
-    th.appendChild(h1); th.appendChild(h2); t.appendChild(th);
+    var pills=lndEl('div','lnd-pills');
+    ['landed','ship','pays'].forEach(function(m){ var bt=lndEl('button','lnd-pill'+(metric===m?' on':''),M[m][0]); bt.onclick=function(){ LND.metric=m; var y=window.scrollY; renderLanded(); window.scrollTo(0,y); }; pills.appendChild(bt); });
+    card.appendChild(pills);
+    card.appendChild(lndEl('div','fin-gst-msg',M[metric][1]+' Per unit, in AUD. Items that cost the same on every option are greyed out.'));
+    var t=lndEl('table','fin-table lnd-table lnd-items'); t.style.marginTop='8px';
+    var th=lndEl('thead'), h1=lndEl('tr'); h1.appendChild(lndEl('th',null,'Item'));
+    opts.forEach(function(o,i){ var e=lndEl('th','opt'+(sh.plan===o.id?' on':'')); e.appendChild(document.createTextNode(o.name||('Option '+(i+1)))); e.appendChild(lndEl('span','sub',lndUsd(cs[i].freightUSD)+(sh.plan===o.id?' · going with':''))); h1.appendChild(e); });
+    th.appendChild(h1); t.appendChild(th);
+    function val(x, k){ var y=x.styles[k]; if(!y || !(y.units>0)) return null; var ship=y.charges/y.units; if(metric==='ship') return ship; if(metric==='landed') return (y.product+y.charges)/y.units; if(!(y.sell>0)) return null; var cl=x.clients.filter(function(q){ return q.key===k.split('|')[0]; })[0]; return y.sell+(cl && cl.recharge?ship:0); }
     var tb=lndEl('tbody');
     keys.forEach(function(k){
-      var s0=base.styles[k], tr=lndEl('tr'); tr.appendChild(lndEl('th',null,(s0.style||'Style')+' ('+s0.client+')'));
-      td(tr, s0.units,'calc'); td(tr, money(s0.cost),'calc'); td(tr, s0.sell>0?money(s0.sell):'—','calc');
-      var lows=cs.map(function(x){ var y=x.styles[k]; return y && y.units>0 ? (y.product+y.charges)/y.units : 0; }), mn=Math.min.apply(null,lows), differ=lows.some(function(v){ return Math.abs(v-lows[0])>0.004; });
-      cs.forEach(function(x,i){
-        var y=x.styles[k], ck=k.split('|')[0], cl=x.clients.filter(function(q){ return q.key===ck; })[0];
-        var ship=y && y.units>0 ? y.charges/y.units : 0, landed=lows[i];
-        var d0=td(tr, money(ship),'calc'); d0.style.borderLeft='2px solid #6a6d82';
-        td(tr, money(landed),'calc'+(differ && Math.abs(landed-mn)<0.005?' lnd-best':''));
-        td(tr, s0.sell>0 ? money(s0.sell+(cl && cl.recharge?ship:0)) : '—','calc');
+      var s0=base.styles[k], vals=cs.map(function(x){ return val(x,k); }), nums=vals.filter(function(v){ return v!==null; });
+      var mn=nums.length?Math.min.apply(null,nums):0, same=nums.every(function(v){ return Math.abs(v-nums[0])<0.005; });
+      var tr=lndEl('tr',same?'same':null), h=lndEl('th'); h.appendChild(document.createTextNode(s0.style||'Style'));
+      h.appendChild(lndEl('span','sub',s0.client+' · '+s0.units+' units · factory '+money(s0.cost)+(s0.sell>0?' · sell '+money(s0.sell):' · not sold')));
+      tr.appendChild(h);
+      vals.forEach(function(v){
+        var d=lndEl('td','opt'); if(v===null){ d.appendChild(lndEl('span','big','—')); tr.appendChild(d); return; }
+        d.appendChild(lndEl('span','big',money(v)));
+        if(!same){ if(Math.abs(v-mn)<0.005) d.appendChild(lndEl('span','sub down','cheapest')); else d.appendChild(lndEl('span','sub up','+'+finMoney(v-mn,2)+' each')); }
+        tr.appendChild(d);
       });
       tb.appendChild(tr);
     });
     t.appendChild(tb);
-    var tf=lndEl('tfoot'), fr=lndEl('tr'); fr.appendChild(lndEl('th',null,'Average across all items')); td(fr, base.units); td(fr,''); td(fr,'');
-    cs.forEach(function(x){ var d0=td(fr, x.units>0?money(x.charges/x.units):'—'); d0.style.borderLeft='2px solid #6a6d82'; td(fr, x.units>0?money(x.landed/x.units):'—'); td(fr,''); });
-    tf.appendChild(fr); t.appendChild(tf);
+    if(metric!=='pays'){ var tf=lndEl('tfoot'), fr=lndEl('tr'); fr.appendChild(lndEl('th',null,'Average per unit, all '+base.units+' items'));
+      cs.forEach(function(x){ var d=lndEl('td','opt', x.units>0?money((metric==='ship'?x.charges:x.landed)/x.units):'—'); fr.appendChild(d); }); tf.appendChild(fr); t.appendChild(tf); }
     card.appendChild(t); w.appendChild(card);
   })();
   var two=lndEl('div','lnd-two');
