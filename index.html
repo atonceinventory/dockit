@@ -4876,12 +4876,44 @@ function renderLanded(){
     if(c.extra>0.004) row('Plus duties, taxes, other', function(x){ return x.extra; });
     row('Landed cost, whole shipment', function(x){ return x.landed; }, { bold:1, mark:1 });
     row('Difference vs '+(opts[0].name||'the first option'), function(x){ return x.landed-base.landed; }, { diff:1 });
-    Object.keys(base.styles).forEach(function(k){ var s0=base.styles[k]; if(!(s0.units>0)) return; row((s0.style||'Style')+' ('+s0.client+'): landed per unit', function(x){ var y=x.styles[k]; return y && y.units>0 ? (y.product+y.charges)/y.units : 0; }); });
     base.clients.forEach(function(cl,i){ row(cl.name+': shipping share', function(x){ return x.clients[i]?x.clients[i].charges:0; }, { skipSame:0 }); });
     base.clients.forEach(function(cl,i){ if(cl.invoice>0.004) row(cl.name+': total to invoice', function(x){ return x.clients[i]?x.clients[i].invoice:0; }); });
     row('Costs GMC is wearing', function(x){ return x.wearTotal; });
     row('Margin', function(x){ return x.margin; });
     t.appendChild(tb); card.appendChild(t); w.appendChild(card);
+  })();
+  /* cost per item under every freight option */
+  (function(){
+    var opts=lndOpts(sh), cs=opts.map(function(o){ return lndCalc(sh, o.id); }), base=cs[0];
+    var keys=Object.keys(base.styles).filter(function(k){ return base.styles[k].units>0; });
+    if(!keys.length) return;
+    var card=lndEl('div','fin-card'); card.appendChild(lndEl('div','fin-ch','Cost per item by freight option'));
+    card.appendChild(lndEl('div','fin-gst-msg','Per unit, in AUD. Shipping is that item’s share of the freight, duties and taxes. Landed is factory cost plus shipping. Client pays is the sell price plus the shipping passed on to them.'));
+    var t=lndEl('table','fin-table lnd-table'); t.style.marginTop='8px';
+    var th=lndEl('thead'), h1=lndEl('tr'), h2=lndEl('tr');
+    ['Item','Units','Factory cost','Sell price'].forEach(function(x){ var e=lndEl('th',null,x); e.rowSpan=2; e.style.verticalAlign='bottom'; h1.appendChild(e); });
+    opts.forEach(function(o,i){ var e=lndEl('th',sh.plan===o.id?'lnd-best':null,(o.name||('Option '+(i+1)))+' · '+lndUsd(cs[i].freightUSD)); e.colSpan=3; e.style.whiteSpace='normal'; e.style.textAlign='center'; e.style.borderLeft='2px solid #6a6d82'; h1.appendChild(e);
+      ['Shipping','Landed','Client pays'].forEach(function(x,j){ var f=lndEl('th',null,x); if(j===0) f.style.borderLeft='2px solid #6a6d82'; h2.appendChild(f); }); });
+    th.appendChild(h1); th.appendChild(h2); t.appendChild(th);
+    var tb=lndEl('tbody');
+    keys.forEach(function(k){
+      var s0=base.styles[k], tr=lndEl('tr'); tr.appendChild(lndEl('th',null,(s0.style||'Style')+' ('+s0.client+')'));
+      td(tr, s0.units,'calc'); td(tr, money(s0.cost),'calc'); td(tr, s0.sell>0?money(s0.sell):'—','calc');
+      var lows=cs.map(function(x){ var y=x.styles[k]; return y && y.units>0 ? (y.product+y.charges)/y.units : 0; }), mn=Math.min.apply(null,lows), differ=lows.some(function(v){ return Math.abs(v-lows[0])>0.004; });
+      cs.forEach(function(x,i){
+        var y=x.styles[k], ck=k.split('|')[0], cl=x.clients.filter(function(q){ return q.key===ck; })[0];
+        var ship=y && y.units>0 ? y.charges/y.units : 0, landed=lows[i];
+        var d0=td(tr, money(ship),'calc'); d0.style.borderLeft='2px solid #6a6d82';
+        td(tr, money(landed),'calc'+(differ && Math.abs(landed-mn)<0.005?' lnd-best':''));
+        td(tr, s0.sell>0 ? money(s0.sell+(cl && cl.recharge?ship:0)) : '—','calc');
+      });
+      tb.appendChild(tr);
+    });
+    t.appendChild(tb);
+    var tf=lndEl('tfoot'), fr=lndEl('tr'); fr.appendChild(lndEl('th',null,'Average across all items')); td(fr, base.units); td(fr,''); td(fr,'');
+    cs.forEach(function(x){ var d0=td(fr, x.units>0?money(x.charges/x.units):'—'); d0.style.borderLeft='2px solid #6a6d82'; td(fr, x.units>0?money(x.landed/x.units):'—'); td(fr,''); });
+    tf.appendChild(fr); t.appendChild(tf);
+    card.appendChild(t); w.appendChild(card);
   })();
   var two=lndEl('div','lnd-two');
   var c4=lndEl('div','fin-card lnd-wear'); c4.appendChild(lndEl('div','fin-ch','Costs GMC is wearing'));
