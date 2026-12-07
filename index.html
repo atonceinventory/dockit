@@ -2311,7 +2311,7 @@ function subscribe(){
   // shared document (everyone)
   fbUnsub = docRefShared().onSnapshot({ includeMetadataChanges:false },
     function(snap){
-      lndSynced = true; if((S.landedSeed||0)<5) setTimeout(function(){ if((S.landedSeed||0)<5 && S.page==='landed') render(); }, 60);
+      lndSynced = true; if((S.landedSeed||0)<6) setTimeout(function(){ if((S.landedSeed||0)<6 && S.page==='landed') render(); }, 60);
       if(!snap.exists){ pushRemote(true); return; }        // seed from this device
       var row = snap.data();
       if(row && row.device === DEVICE_ID){ setSync('ok'); return; }
@@ -4546,7 +4546,7 @@ function lndSorted(){ return (S.landed||[]).slice().sort(function(a,b){ return S
 function lndSeed(){
   /* v2: CB01 as packed by the factory (packing list and box sizes from 3 Dec 2026) */
   var seedV=S.landedSeed||0;
-  if(seedV>=5) return;
+  if(seedV>=6) return;
   if(fbConfigured() && fbUser && isMember() && !lndSynced) return;   /* wait for the shared copy first */
   if(!S.landed) S.landed=[];
   if(seedV<2){
@@ -4563,7 +4563,7 @@ function lndSeed(){
   }
   /* v4: full quote from Yuki (4 Dec 2026): three freight options quoted in USD, shown in AUD.
      The three tee and tote cartons came as one line (60x40x30 each, 56 kg in total), so they are one row. */
-  var c4=S.landed.filter(function(x){ return x.id==='cb01'; })[0];
+  var c4=seedV<4 ? S.landed.filter(function(x){ return x.id==='cb01'; })[0] : null;
   if(c4){
     var tw=['1','2','3'], bid={};
     var kept=(c4.boxes||[]).filter(function(b){ return tw.indexOf(String(b.no))!==-1; });
@@ -4582,7 +4582,7 @@ function lndSeed(){
   /* v5 (4 Dec 2026): a fourth option, all Solis by sea and the rest by air, waiting on a quote. The shared tee and tote
      cartons are split into a Solis row and a Romeo + GMC row (weight shared by unit count, so nothing else changes),
      and the second option becomes the one in use. */
-  var c5=S.landed.filter(function(x){ return x.id==='cb01'; })[0];
+  var c5=seedV<5 ? S.landed.filter(function(x){ return x.id==='cb01'; })[0] : null;
   if(c5 && c5.options && c5.options.length){
     var isSolis=function(l){ return lndKey(l.client)==='solis'; };
     var solisIds=(c5.boxes||[]).filter(function(b){ return ['1','2','3'].indexOf(String(b.no))!==-1; }).map(function(b){ return b.id; }), restIds=[];
@@ -4602,7 +4602,16 @@ function lndSeed(){
       c5.options.push({ id:uid(), name:'All Solis by sea, rest by air', parts:[{ id:uid(), label:'All Solis by sea', amt:0, boxes:solisIds }, { id:uid(), label:'Romeo and GMC by air', amt:0, boxes:restIds }] });
     if(c5.options[1]) c5.plan=c5.options[1].id;
   }
-  S.landedSeed=5; saveLocal(); pushRemote(true);
+  /* v6 (7 Dec 2026): final freight. Everything for Solis went by sea (6 boxes, US$320); Romeo and GMC went by air
+     with DHL (US$207, tracking 7009811852). The other options are removed. Prices are left exactly as typed. */
+  var c6=S.landed.filter(function(x){ return x.id==='cb01'; })[0];
+  if(c6){
+    var sea=[], air=[];
+    (c6.boxes||[]).forEach(function(b){ var ls=(c6.lines||[]).filter(function(l){ return lndKey(l.box)===lndKey(b.no) && lndNum(l.units)>0; }); if(!ls.length) return; if(ls.every(function(l){ return lndKey(l.client)==='solis'; })) sea.push(b.id); else air.push(b.id); });
+    var fin={ id:uid(), name:'Solis by sea, Romeo and GMC by air', parts:[{ id:uid(), label:'All Solis by sea, 6 boxes', amt:320, boxes:sea }, { id:uid(), label:'Romeo and GMC by air, DHL', amt:207, boxes:air }] };
+    c6.options=[fin]; c6.plan=fin.id; if(!c6.track) c6.track='Air: DHL 7009811852';
+  }
+  S.landedSeed=6; saveLocal(); pushRemote(true);
 }
 /* all the sums for one shipment */
 function lndOpts(sh){
@@ -4871,6 +4880,7 @@ function renderLanded(){
   field('Duties (AUD)', inp(sh,'duties','s-duties','num'));
   field('Import GST (AUD, claimed back)', inp(sh,'taxes','s-taxes','num'));
   field('Other charges (AUD)', inp(sh,'other','s-other','num'));
+  field('Tracking', inp(sh,'track','s-track','txt','Carrier and tracking number'));
   var sp=lndEl('select','lnd-in'); sp.dataset.k='s-split';
   [['actual','Box weight'],['chargeable','Chargeable weight (greater of weight and cubic)'],['units','Evenly per unit']].forEach(function(o){ var op=lndEl('option',null,o[1]); op.value=o[0]; if((sh.split||'actual')===o[0]) op.selected=true; sp.appendChild(op); });
   sp.onchange=function(){ sh.split=sp.value; lndSave(); redraw(); };
