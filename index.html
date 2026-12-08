@@ -761,6 +761,26 @@ select.lnd-in{height:32px;padding:3px 6px;line-height:1.3;-webkit-appearance:men
 .lnd-tally li b{white-space:nowrap}
 .lnd-tally li.eq{font-weight:800;font-size:15px;border-bottom:2px solid #6a6d82}
 .lnd-tally li.gap{border-bottom:0;padding:4px 0}
+/* ── Tracking (Charlie's Blanks) ── */
+.trk-add{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr) auto;gap:10px;align-items:end}
+.trk-add label{display:block;font-family:var(--mono);font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:var(--fg-mut);font-weight:700}
+.trk-add .lnd-in{margin-top:4px;text-align:left;font-size:14px;padding:8px 9px}
+.trk-head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap}
+.trk-name{font-size:16px;font-weight:800;color:#14264a}
+.trk-sub{font-size:12px;color:var(--fg-mut);margin-top:3px}
+.trk-status{font-size:18px;font-weight:800;margin:14px 0 2px;color:#14264a}
+.trk-status.done{color:#1e7a3c}.trk-status.bad{color:#a32222}
+.trk-steps{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:14px 0 6px}
+.trk-step{font-size:11px;font-weight:700;color:var(--fg-mut);text-align:center}
+.trk-step i{display:block;height:8px;border-radius:4px;background:#d5d9e6;margin-bottom:6px}
+.trk-step.on{color:#14264a}.trk-step.on i{background:#245edb}
+.trk-steps.done .trk-step.on i{background:#1e7a3c}.trk-steps.bad .trk-step.on i{background:#a32222}
+.trk-events{margin:12px 0 0;padding:0;list-style:none;font-size:13px}
+.trk-events li{display:grid;grid-template-columns:150px 1fr;gap:12px;padding:7px 0;border-top:1px solid var(--line)}
+.trk-events time{color:var(--fg-mut);font-size:12px}
+.trk-events span{display:block;color:var(--fg-mut);font-size:12px}
+.trk-note{margin-top:10px;font-size:12.5px;color:var(--fg-mut);line-height:1.5}
+@media (max-width:700px){ .trk-add{grid-template-columns:1fr} .trk-events li{grid-template-columns:1fr;gap:2px} }
 .lnd-pill{font:inherit;font-size:12px;font-weight:700;padding:6px 14px;border:1px solid #9aa0b8;background:#fff;color:#14264a;border-radius:999px;cursor:pointer}
 .lnd-pill.on{background:#14264a;color:#fff;border-color:#14264a}
 .lnd .lnd-items th,.lnd .lnd-items td{padding:10px 12px;vertical-align:top}
@@ -2199,6 +2219,8 @@ function sharedPayload(){
     contacts: S.contacts || [],
     bin: S.bin || [],
     landed: S.landed || [],
+    tracking: S.tracking || [],
+    trackSeed: S.trackSeed || 0,
     landedSeed: S.landedSeed || 0
   };
 }
@@ -2236,6 +2258,12 @@ function applyRemoteScope(data, laneKeys){
   }
   if(laneKeys.indexOf('gmc')!==-1 && Array.isArray(data.landed)){
     S.landed = data.landed;
+  }
+  if(laneKeys.indexOf('gmc')!==-1 && Array.isArray(data.tracking)){
+    S.tracking = data.tracking;
+  }
+  if(laneKeys.indexOf('gmc')!==-1 && typeof data.trackSeed==='number' && data.trackSeed){
+    S.trackSeed = Math.max(S.trackSeed||0, data.trackSeed);
   }
   if(laneKeys.indexOf('gmc')!==-1 && typeof data.landedSeed==='number' && data.landedSeed){
     S.landedSeed = Math.max(S.landedSeed||0, data.landedSeed);
@@ -2311,7 +2339,8 @@ function subscribe(){
   // shared document (everyone)
   fbUnsub = docRefShared().onSnapshot({ includeMetadataChanges:false },
     function(snap){
-      lndSynced = true; if((S.landedSeed||0)<6) setTimeout(function(){ if((S.landedSeed||0)<6 && S.page==='landed') render(); }, 60);
+      lndSynced = true; if(!S.trackSeed) setTimeout(function(){ if(!S.trackSeed && S.page==='tracking') render(); }, 60);
+      if((S.landedSeed||0)<6) setTimeout(function(){ if((S.landedSeed||0)<6 && S.page==='landed') render(); }, 60);
       if(!snap.exists){ pushRemote(true); return; }        // seed from this device
       var row = snap.data();
       if(row && row.device === DEVICE_ID){ setSync('ok'); return; }
@@ -2400,6 +2429,7 @@ if(!S.hitList) S.hitList=[];              // saved job leads to contact (shared)
 if(!S.contacts) S.contacts=[];            // existing client contacts (shared)
 if(!S.bin) S.bin=[];                      // bin: things parked to throw out (shared)
 if(!S.landed) S.landed=[];                // landed-cost shipments (shared, Finance)
+if(!S.tracking) S.tracking=[];            // parcels being tracked (shared, Charlie's Blanks Tracking tab)
 if(!S.alertsSeen) S.alertsSeen={};        // job id -> true (NEW badges, local)
 if(!S.alertsDismissed) S.alertsDismissed={};// job id -> true (dismissed, SHARED)
 var hub = null;                          // chosen business (null = picker)
@@ -5107,6 +5137,111 @@ function renderLanded(){
   if(sh.shipped){ w.classList.add('lnd-lock'); Array.prototype.forEach.call(w.querySelectorAll('.lnd-in,.lnd-chk,.lnd-rm,.lnd-add,.lnd-optpill'), function(el){ el.disabled=true; }); }
   sheet.appendChild(w);
 }
+/* ═══ Tracking (Charlie's Blanks): paste a DHL tracking number or link and see where the parcel is.
+   Parcels are shared with the team (S.tracking). Progress comes from DHL through /api/gmc/track. ═══ */
+var TRK = { live:{}, loading:{}, at:{} };
+function trkNumber(text){
+  var t=String(text||'').trim(); if(!t) return '';
+  var m=/(?:tracking-?id|trackingnumber|tracking_number|awb|waybill|piececode|qc)=([0-9A-Za-z]{8,39})/i.exec(t); if(m) return m[1];
+  if(!/^https?:/i.test(t)){ var bare=t.replace(/[\s-]/g,''); if(/^[0-9A-Za-z]{8,39}$/.test(bare) && /[0-9]/.test(bare)) return bare; }
+  m=/(?:^|[^0-9])([0-9]{10,39})(?![0-9])/.exec(t); return m?m[1]:'';
+}
+function trkUrl(n){ return 'https://www.dhl.com/au-en/home/tracking.html?tracking-id='+encodeURIComponent(n)+'&submit=1'; }
+function trkWhen(iso){ var d=new Date(iso); if(!iso || isNaN(d)) return ''; return d.toLocaleString('en-AU',{ day:'numeric', month:'short', hour:'numeric', minute:'2-digit' }); }
+function trkSeed(){
+  if(S.trackSeed) return;
+  if(fbConfigured() && fbUser && isMember() && !lndSynced) return;   /* wait for the shared copy first */
+  if(!S.tracking) S.tracking=[];
+  if(!S.tracking.some(function(x){ return x.number==='7009811852'; }))
+    S.tracking.push({ id:uid(), label:'CB01 air freight: Romeo and GMC boxes', carrier:'DHL', number:'7009811852', at:Date.now() });
+  S.trackSeed=1; saveLocal(); pushRemote(true);
+}
+function trkLoad(it, force){
+  if(!it.number || TRK.loading[it.id]) return;
+  if(!force && TRK.at[it.id] && Date.now()-TRK.at[it.id] < 10*60*1000) return;
+  if(!fbUser) return;
+  TRK.loading[it.id]=true;
+  fbUser.getIdToken().then(function(t){ return fetch('/api/gmc/track?n='+encodeURIComponent(it.number), { headers:{ Authorization:'Bearer '+t } }); })
+  .then(function(r){ return r.json(); })
+  .then(function(d){
+    TRK.loading[it.id]=false; TRK.at[it.id]=Date.now(); TRK.live[it.id]=d;
+    if(d && d.ok){ var last={ code:d.code, status:d.status, where:d.where, when:d.when, eta:d.eta, checked:Date.now() }; if(JSON.stringify([it.last&&it.last.code, it.last&&it.last.status, it.last&&it.last.when])!==JSON.stringify([last.code,last.status,last.when])){ it.last=last; saveLocal(); pushRemote(); } else it.last=last; }
+    if(S.page==='tracking') renderTracking();
+  }).catch(function(e){ TRK.loading[it.id]=false; TRK.at[it.id]=Date.now(); TRK.live[it.id]={ ok:false, error:e.message||String(e) }; if(S.page==='tracking') renderTracking(); });
+}
+function renderTracking(){
+  trkSeed();
+  var keep=document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.k : null, y=window.scrollY;
+  var held={}; Array.prototype.forEach.call(sheet.querySelectorAll('.trk-add .lnd-in'), function(i){ held[i.dataset.k]=i.value; });
+  sheet.innerHTML='';
+  var w=lndEl('div','fin lnd');
+  var head=lndEl('div','fin-head'); head.appendChild(lndEl('h2',null,'Tracking')); w.appendChild(head);
+  w.appendChild(lndEl('div','fin-upd','Shared with the team · paste a DHL tracking number or link and it shows where the parcel is'));
+
+  var add=lndEl('div','fin-card'); add.appendChild(lndEl('div','fin-ch','Track a parcel'));
+  var row=lndEl('div','trk-add'); row.style.marginTop='8px';
+  function fld(label, key, ph){ var l=lndEl('label',null,label), i=lndEl('input','lnd-in'); i.dataset.k=key; i.placeholder=ph; i.autocomplete='off'; if(held[key]) i.value=held[key]; l.appendChild(i); row.appendChild(l); return i; }
+  var iName=fld('What is it', 'trk-name', 'e.g. CB02 air freight');
+  var iNum=fld('DHL tracking number or link', 'trk-num', 'e.g. 7009811852 or a DHL tracking link');
+  var go=lndEl('button','act','Track'); go.style.padding='9px 18px'; row.appendChild(go);
+  var msg=lndEl('div','trk-note'); msg.style.display='none';
+  function doAdd(){
+    var raw=iNum.value.trim(), n=trkNumber(raw); if(!raw) { iNum.focus(); return; }
+    if(!n){ msg.style.display=''; msg.className='trk-note lnd-up'; msg.textContent='That link has no tracking number in it, so there is nothing to look up. Paste the tracking number itself (DHL Express numbers are 10 digits).'; iNum.focus(); return; }
+    if(!S.tracking) S.tracking=[];
+    var it={ id:uid(), label:iName.value.trim()||('Parcel '+n), carrier:'DHL', number:n, at:Date.now() }; if(/^https?:/i.test(raw)) it.link=raw;
+    S.tracking.push(it); saveLocal(); pushRemote(); iName.value=''; iNum.value=''; renderTracking();
+  }
+  go.onclick=doAdd; iNum.onkeydown=function(e){ if(e.key==='Enter') doAdd(); }; iName.onkeydown=function(e){ if(e.key==='Enter') iNum.focus(); };
+  add.appendChild(row); add.appendChild(msg); w.appendChild(add);
+
+  var list=(S.tracking||[]).slice().sort(function(a,b){ return (b.at||0)-(a.at||0); });
+  if(!list.length){ var em=lndEl('div','fin-card'); em.appendChild(lndEl('div','fin-gst-msg','Nothing being tracked yet.')); w.appendChild(em); }
+  var STEPS=['Picked up','In transit','Out for delivery','Delivered'];
+  list.forEach(function(it){
+    trkLoad(it, false);
+    var live=TRK.live[it.id], d=(live && live.ok)?live:null, last=d||it.last||null;
+    var card=lndEl('div','fin-card');
+    var hd=lndEl('div','trk-head'), left=lndEl('div');
+    left.appendChild(lndEl('div','trk-name',it.label||'Parcel'));
+    left.appendChild(lndEl('div','trk-sub',(it.carrier||'DHL')+' · '+it.number+((d&&d.from&&d.to)?' · '+d.from+' to '+d.to:'')+((d&&d.pieces)?' · '+d.pieces+' piece'+(d.pieces===1?'':'s'):'')));
+    hd.appendChild(left);
+    var tools=lndEl('div','fin-tools');
+    var rf=lndEl('button','act',TRK.loading[it.id]?'Checking…':'Refresh'); rf.disabled=!!TRK.loading[it.id]; rf.onclick=function(){ trkLoad(it, true); renderTracking(); }; tools.appendChild(rf);
+    var op=lndEl('a','act','Open on DHL'); op.href=trkUrl(it.number); op.target='_blank'; op.rel='noopener'; op.style.textDecoration='none'; tools.appendChild(op);
+    var rm=lndEl('button','act','Remove'); rm.onclick=function(){ S.tracking=S.tracking.filter(function(x){ return x.id!==it.id; }); saveLocal(); pushRemote(true); renderTracking(); }; tools.appendChild(rm);
+    hd.appendChild(tools); card.appendChild(hd);
+
+    if(last){
+      var code=String(last.code||'unknown'), txt=String(last.status||'')+' '+String((d&&d.detail)||'');
+      var step = code==='delivered' ? 4 : (/out for delivery|with delivery courier|with courier/i.test(txt) ? 3 : (code==='transit' ? 2 : (code==='pre-transit' ? 1 : (code==='failure' ? 2 : 1))));
+      var cls = code==='delivered' ? ' done' : (code==='failure' ? ' bad' : '');
+      card.appendChild(lndEl('div','trk-status'+cls, last.status || (code==='delivered'?'Delivered':'In progress')));
+      var sub=[]; if(last.where) sub.push(last.where); if(last.when) sub.push(trkWhen(last.when)); if(last.eta && code!=='delivered') sub.push('Estimated delivery '+trkWhen(last.eta).replace(/,? ?12:00 am$/i,''));
+      if(sub.length) card.appendChild(lndEl('div','trk-sub',sub.join(' · ')));
+      var bar=lndEl('div','trk-steps'+cls); STEPS.forEach(function(nm,i){ var st=lndEl('div','trk-step'+(i<step?' on':'')); st.appendChild(lndEl('i')); st.appendChild(document.createTextNode(nm)); bar.appendChild(st); }); card.appendChild(bar);
+    }
+    if(d && d.events && d.events.length){
+      var ul=lndEl('ul','trk-events');
+      d.events.forEach(function(e){ var li=lndEl('li'), tm=lndEl('time',null,trkWhen(e.when)), bd=lndEl('div',null,e.text||''); if(e.where) bd.appendChild(lndEl('span',null,e.where)); li.appendChild(tm); li.appendChild(bd); ul.appendChild(li); });
+      card.appendChild(ul);
+    }
+    var note='';
+    if(TRK.loading[it.id] && !last) note='Checking with DHL…';
+    else if(live && !live.ok){
+      if(live.needsKey) note='Live progress is not switched on yet: Docket needs a DHL API key added in Vercel. Until then, use Open on DHL to see where this parcel is.';
+      else if(live.notFound) note='DHL has no record of this number yet. New shipments can take a day to show up.';
+      else note='Could not get an update from DHL just now ('+(live.error||'unknown error')+').'+(it.last?' Showing the last update Docket saw.':'');
+    }
+    if(!live && !TRK.loading[it.id] && !fbUser) note='Sign in to see live progress.';
+    if(note) card.appendChild(lndEl('div','trk-note',note));
+    if(it.last && it.last.checked && !(live && live.ok)) card.appendChild(lndEl('div','trk-note','Last checked '+trkWhen(new Date(it.last.checked).toISOString())+'.'));
+    w.appendChild(card);
+  });
+  sheet.appendChild(w);
+  window.scrollTo(0,y);
+  if(keep){ var el=sheet.querySelector('[data-k="'+keep+'"]'); if(el) el.focus(); }
+}
 function renderFinance(){
   sheet.innerHTML='';
   var w=document.createElement('div'); w.className='fin';
@@ -5439,7 +5574,7 @@ function render(){
   // per-business tabs
   var TABS = {
     gmc: [hubTabs()[0],['finance','Finance'],['signals','Signals'],['ideas','Ideas']].concat(hubTabs().slice(1)),
-    cb: [hubTabs()[0],['landed','Finance']].concat(hubTabs().slice(1)),
+    cb: [['tasks','Tasks'],['landed','Finance'],['projects','Projects'],['tracking','Tracking'],['calendar','Calendar']],
     me:[['tasks','To-do'],['jot','Jot'],['calendar','Calendar']],
     pit:[['tasks','Tasks'],['grid','Grid'],['store','Store'+(ST_UNFUL?' <span style="background:#a32222;color:#fff;border-radius:9px;padding:0 6px;font-size:11px;">'+ST_UNFUL+'</span>':'')]]
   };
@@ -5492,6 +5627,7 @@ function render(){
   if(S.page==='audit'){ document.getElementById('headcount').textContent=''; renderAudit(); return; }
   if(S.page==='finance'){ document.getElementById('headcount').textContent=''; renderFinance(); return; }
   if(S.page==='landed'){ document.getElementById('headcount').textContent=''; renderLanded(); return; }
+  if(S.page==='tracking'){ document.getElementById('headcount').textContent=''; renderTracking(); return; }
   if(S.page==='signals'){ document.getElementById('headcount').textContent=''; renderSignals(); return; }
 
   var dockEl=document.getElementById('dock'); if(dockEl) dockEl.style.display='none';  // business is the scope
