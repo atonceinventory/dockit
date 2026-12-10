@@ -768,6 +768,8 @@ select.lnd-in{height:32px;padding:3px 6px;line-height:1.3;-webkit-appearance:men
 .inv-table tbody th{text-align:left;font-weight:600;white-space:normal;padding:8px 10px}
 .inv-table tbody th .sub{display:block;font-size:11px;font-weight:400;color:var(--fg-mut)}
 .inv-table td .sub{display:block;font-size:11px;font-weight:700}
+.inv-table tr.sub th,.inv-table tr.sub td{font-weight:800;border-top:1px solid #6a6d82;background:rgba(20,38,74,.03)}
+.inv-table tr.sub th{text-align:left;padding:8px 10px}
 .cal-task.cal-trk{background:linear-gradient(#ffd84a,#f2b800)!important;color:#1a1a1a!important;text-shadow:none!important}
 .cal-task.cal-trk.done{background:linear-gradient(#4fb873,#1e7a3c)!important;color:#fff!important}
 .trk-cal{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin-top:12px;padding-top:10px;border-top:1px solid var(--line);font-size:12.5px}
@@ -5401,64 +5403,78 @@ function renderInventory(){
   sheet.innerHTML='';
   var w=lndEl('div','fin lnd');
   var head=lndEl('div','fin-head'); head.appendChild(lndEl('h2',null,'Inventory ordered')); w.appendChild(head);
-  w.appendChild(lndEl('div','fin-upd','Shared with the team · read from the Finance shipments, one block per freight leg · a delivered leg moves to the archive'));
-  var legs=[]; lndSorted().forEach(function(sh){ if((sh.lines||[]).some(function(l){ return lndNum(l.units)>0; })) legs=legs.concat(invLegs(sh)); });
-  var open=legs.filter(function(g){ return !invDelivered(g.pt); }), done=legs.filter(function(g){ return invDelivered(g.pt); });
+  w.appendChild(lndEl('div','fin-upd','Shared with the team · every client on one page, read from the Finance shipments · an order moves to the archive once all of it is delivered'));
+  var ships=lndSorted().filter(function(sh){ return (sh.lines||[]).some(function(l){ return lndNum(l.units)>0; }); }).map(function(sh){ var legs=invLegs(sh); return { sh:sh, legs:legs, done:legs.length>0 && legs.every(function(g){ return invDelivered(g.pt); }) }; });
+  var open=ships.filter(function(x){ return !x.done; }), done=ships.filter(function(x){ return x.done; });
 
-  function block(g){
-    var sh=g.sh, pt=g.pt, del=invDelivered(pt), parcel=invParcel(pt), card=lndEl('div','fin-card');
-    var hd=lndEl('div','trk-head'), left=lndEl('div');
-    left.appendChild(lndEl('div','trk-name',(sh.name||'Shipment')+' · '+g.label));
-    var st = del ? 'Delivered '+lndDay(del) : ((parcel && parcel.last && parcel.last.status) ? parcel.last.status : 'On order');
-    var sub=lndEl('div','trk-sub'); sub.appendChild(lndEl('span','inv-pill'+(del?' done':''),st));
-    if(pt && pt.track) sub.appendChild(document.createTextNode('  DHL '+pt.track));
-    left.appendChild(sub); hd.appendChild(left);
-    var tools=lndEl('div','fin-tools');
-    if(pt && !del){
-      var ti=lndEl('input','lnd-in'); ti.placeholder='Tracking number'; ti.value=pt.track||''; ti.dataset.k='inv-trk-'+pt.id; ti.style.cssText='width:150px;text-align:left'; ti.title='With a DHL number in here the leg archives itself when DHL marks it delivered';
-      ti.onchange=function(){ var n=trkNumber(ti.value); if(n){ pt.track=n; if(!(S.tracking||[]).some(function(x){ return x.number===n; })){ if(!S.tracking) S.tracking=[]; S.tracking.push({ id:uid(), label:(sh.name||'Shipment')+': '+g.label, carrier:'DHL', number:n, at:Date.now() }); } } else delete pt.track; lndSave(); renderInventory(); };
-      tools.appendChild(ti);
-      var mk=lndEl('button','act','Mark delivered'); mk.onclick=function(){ var d=new Date(); pt.delivered=isoOf(d); lndSave(); renderInventory(); }; tools.appendChild(mk);
-    }
-    if(pt && pt.delivered){ var un=lndEl('button','act','Move back to on order'); un.onclick=function(){ delete pt.delivered; lndSave(); renderInventory(); }; tools.appendChild(un); }
-    hd.appendChild(tools); card.appendChild(hd);
+  function pill(g){ var del=invDelivered(g.pt), parcel=invParcel(g.pt); return lndEl('span','inv-pill'+(del?' done':''), del ? 'Delivered '+lndDay(del) : ((parcel && parcel.last && parcel.last.status) ? parcel.last.status : 'On order')); }
+  function block(x){
+    var sh=x.sh, card=lndEl('div','fin-card');
+    card.appendChild(lndEl('div','trk-name',(sh.name||'Shipment')+(sh.date?' · '+sh.date:'')));
+    /* freight legs: where each part of the order is, and the button that marks it delivered */
+    var lg=lndEl('ul','lnd-list'); lg.style.margin='8px 0 4px';
+    x.legs.forEach(function(g){
+      var pt=g.pt, del=invDelivered(pt), li=lndEl('li'), left=lndEl('span'); li.style.alignItems='center'; li.style.flexWrap='wrap';
+      var n=0; g.lines.forEach(function(l){ n+=lndNum(l.units); });
+      left.appendChild(document.createTextNode(g.label+' · '+n+' units'+((pt && pt.track)?' · DHL '+pt.track:'')+'  ')); left.appendChild(pill(g)); li.appendChild(left);
+      var tools=lndEl('span'); tools.style.cssText='display:inline-flex;gap:8px;align-items:center';
+      if(pt && !del){
+        var ti=lndEl('input','lnd-in'); ti.placeholder='Tracking number'; ti.value=pt.track||''; ti.dataset.k='inv-trk-'+pt.id; ti.style.cssText='width:150px;text-align:left'; ti.title='With a DHL number in here this part marks itself delivered when DHL does';
+        ti.onchange=function(){ var nn=trkNumber(ti.value); if(nn){ pt.track=nn; if(!(S.tracking||[]).some(function(q){ return q.number===nn; })){ if(!S.tracking) S.tracking=[]; S.tracking.push({ id:uid(), label:(sh.name||'Shipment')+': '+g.label, carrier:'DHL', number:nn, at:Date.now() }); } } else delete pt.track; lndSave(); renderInventory(); };
+        tools.appendChild(ti);
+        var mk=lndEl('button','act','Mark delivered'); mk.onclick=function(){ pt.delivered=isoOf(new Date()); lndSave(); renderInventory(); }; tools.appendChild(mk);
+      }
+      if(pt && pt.delivered){ var un=lndEl('button','act','Undo delivered'); un.onclick=function(){ delete pt.delivered; lndSave(); renderInventory(); }; tools.appendChild(un); }
+      li.appendChild(tools); lg.appendChild(li);
+    });
+    card.appendChild(lg);
 
-    var t=lndEl('table','fin-table lnd-table inv-table'); t.style.marginTop='12px';
-    t.innerHTML='<thead><tr><th>Item</th><th>Ordered</th><th>Made</th><th>Taken by us</th><th>Existing units</th></tr></thead>';
-    var tb=lndEl('tbody'), clients=[], by={}, tot={ o:0, m:0, k:0, e:0 };
-    g.lines.forEach(function(l){ var k=lndKey(l.client)||'(no client)'; if(!by[k]){ by[k]={ name:String(l.client||'').trim()||'(no client)', lines:[] }; clients.push(k); } by[k].lines.push(l); });
-    clients.forEach(function(k){
-      var gr=lndEl('tr','inv-grp'), gh=lndEl('th',null,by[k].name); gh.colSpan=5; gr.appendChild(gh); tb.appendChild(gr);
-      by[k].lines.forEach(function(l){
-        var units=lndNum(l.units), taken=0; (sh.lines||[]).forEach(function(x){ if(x.takenFrom===l.id) taken+=lndNum(x.units); });
-        var isTaken=!!l.takenFrom, made=isTaken?null:units+taken, ord=lndNum(l.ordered)>0?lndNum(l.ordered):null;
-        var tr=lndEl('tr'), th=lndEl('th',null,l.style||'Style'); if(String(l.box||'')) th.appendChild(lndEl('span','sub','Box '+l.box)); tr.appendChild(th);
+    /* one table, every client: a line per item, boxes of the same item added together */
+    var t=lndEl('table','fin-table lnd-table inv-table'); t.style.marginTop='10px';
+    t.innerHTML='<thead><tr><th>Item</th><th>Ordered</th><th>Made</th><th>Taken by us</th><th>Existing units</th><th>Status</th></tr></thead>';
+    var tb=lndEl('tbody'), clients=[], by={}, legOf={}, all={ o:0, m:0, k:0, e:0 };
+    x.legs.forEach(function(g){ g.lines.forEach(function(l){ legOf[l.id]=g; }); });
+    (sh.lines||[]).forEach(function(l){
+      if(!(lndNum(l.units)>0)) return;
+      var ck=lndKey(l.client)||'(no client)'; if(!by[ck]){ by[ck]={ name:String(l.client||'').trim()||'(no client)', rows:[], idx:{} }; clients.push(ck); }
+      var g=legOf[l.id]||null, rk=lndKey(l.style)+'|'+(g?x.legs.indexOf(g):-1)+'|'+(l.takenFrom?'t':'');
+      var r=by[ck].idx[rk]; if(!r){ r=by[ck].idx[rk]={ style:l.style||'Style', g:g, taken:!!l.takenFrom, ord:0, hasOrd:false, units:0, took:0 }; by[ck].rows.push(r); }
+      r.units+=lndNum(l.units); if(lndNum(l.ordered)>0){ r.ord+=lndNum(l.ordered); r.hasOrd=true; }
+      (sh.lines||[]).forEach(function(q){ if(q.takenFrom===l.id) r.took+=lndNum(q.units); });
+    });
+    clients.forEach(function(ck){
+      var c=by[ck], gr=lndEl('tr','inv-grp'), gh=lndEl('th',null,c.name); gh.colSpan=6; gr.appendChild(gh); tb.appendChild(gr);
+      var sub={ o:0, m:0, k:0, e:0 };
+      c.rows.forEach(function(r){
+        var made=r.taken?null:r.units+r.took, ord=r.hasOrd?r.ord:null, tr=lndEl('tr');
+        tr.appendChild(lndEl('th',null,r.style));
         tr.appendChild(lndEl('td','num',ord===null?'—':String(ord)));
         var md=lndEl('td','num',made===null?'—':String(made)); if(made!==null && ord!==null && made!==ord) md.appendChild(lndEl('span','sub'+(made>ord?' lnd-up':' lnd-down'),(made>ord?'+':'−')+Math.abs(made-ord)+' vs order')); tr.appendChild(md);
-        tr.appendChild(lndEl('td','num',taken?String(taken):'—'));
-        tr.appendChild(lndEl('td','num big',String(units)));
+        tr.appendChild(lndEl('td','num',r.took?String(r.took):'—'));
+        tr.appendChild(lndEl('td','num big',String(r.units)));
+        var sd=lndEl('td','num'); if(r.g) sd.appendChild(pill(r.g)); else sd.textContent='—'; tr.appendChild(sd);
         tb.appendChild(tr);
-        if(ord!==null) tot.o+=ord; if(made!==null) tot.m+=made; tot.k+=taken; tot.e+=units;
+        if(ord!==null) sub.o+=ord; if(made!==null) sub.m+=made; sub.k+=r.took; sub.e+=r.units;
       });
+      var st=lndEl('tr','sub'); st.appendChild(lndEl('th',null,c.name+' total')); [sub.o||'—', sub.m||'—', sub.k||'—', sub.e, ''].forEach(function(v){ st.appendChild(lndEl('td','num',String(v))); }); tb.appendChild(st);
+      all.o+=sub.o; all.m+=sub.m; all.k+=sub.k; all.e+=sub.e;
     });
     t.appendChild(tb);
-    var tf=lndEl('tfoot'), fr=lndEl('tr'); fr.appendChild(lndEl('th',null,'Total')); [tot.o, tot.m, tot.k||'—', tot.e].forEach(function(v){ var d=lndEl('td',null,String(v)); d.style.textAlign='right'; fr.appendChild(d); }); tf.appendChild(fr); t.appendChild(tf);
+    var tf=lndEl('tfoot'), fr=lndEl('tr'); fr.appendChild(lndEl('th',null,'All clients')); [all.o, all.m, all.k||'—', all.e, ''].forEach(function(v){ var d=lndEl('td',null,String(v)); d.style.textAlign='right'; fr.appendChild(d); }); tf.appendChild(fr); t.appendChild(tf);
     card.appendChild(t);
     return card;
   }
 
-  var h1=lndEl('div','fin-ch','On order ('+open.length+')'); h1.style.margin='14px 0 0'; w.appendChild(h1);
-  if(!open.length){ var em=lndEl('div','fin-card'); em.appendChild(lndEl('div','fin-gst-msg','Nothing on order. Everything has been delivered.')); w.appendChild(em); }
-  open.forEach(function(g){ w.appendChild(block(g)); });
+  if(!open.length){ var em=lndEl('div','fin-card'); em.appendChild(lndEl('div','fin-gst-msg','Nothing on order. Every order has been delivered in full.')); w.appendChild(em); }
+  open.forEach(function(x){ w.appendChild(block(x)); });
 
-  var h2=lndEl('div','fin-head'); h2.style.marginTop='22px';
-  h2.appendChild(lndEl('div','fin-ch','Delivered archive ('+done.length+')'));
-  if(done.length){ var tg=lndEl('button','act',INV.showArchive?'Hide':'Show'); tg.onclick=function(){ INV.showArchive=!INV.showArchive; renderInventory(); }; var tt=lndEl('div','fin-tools'); tt.appendChild(tg); h2.appendChild(tt); }
-  w.appendChild(h2);
-  if(!done.length) w.appendChild(lndEl('div','trk-note','Nothing delivered yet.'));
-  else if(INV.showArchive) done.slice().reverse().forEach(function(g){ w.appendChild(block(g)); });
-  else { var ul=lndEl('ul','lnd-list'); ul.style.marginTop='6px'; done.slice().reverse().forEach(function(g){ var li=lndEl('li'), n=0; g.lines.forEach(function(l){ n+=lndNum(l.units); }); li.appendChild(lndEl('span',null,(g.sh.name||'Shipment')+' · '+g.label+' · '+n+' units')); li.appendChild(lndEl('b',null,'Delivered '+lndDay(invDelivered(g.pt)))); ul.appendChild(li); }); var cc=lndEl('div','fin-card'); cc.appendChild(ul); w.appendChild(cc); }
-  w.appendChild(lndEl('div','trk-note','Quantities come from the Finance tab. Existing units is what the client has after anything taken by us. To change a number, edit the shipment in Finance.'));
+  if(done.length){
+    var h2=lndEl('div','fin-head'); h2.style.marginTop='22px'; h2.appendChild(lndEl('div','fin-ch','Delivered in full, archived ('+done.length+')'));
+    var tg=lndEl('button','act',INV.showArchive?'Hide':'Show'); tg.onclick=function(){ INV.showArchive=!INV.showArchive; renderInventory(); }; var tt=lndEl('div','fin-tools'); tt.appendChild(tg); h2.appendChild(tt); w.appendChild(h2);
+    if(INV.showArchive) done.slice().reverse().forEach(function(x){ w.appendChild(block(x)); });
+    else { var ul=lndEl('ul','lnd-list'), cc=lndEl('div','fin-card'); done.slice().reverse().forEach(function(x){ var li=lndEl('li'), n=0, last=''; (x.sh.lines||[]).forEach(function(l){ n+=lndNum(l.units); }); x.legs.forEach(function(g){ var d=invDelivered(g.pt); if(d>last) last=d; }); li.appendChild(lndEl('span',null,(x.sh.name||'Shipment')+' · '+n+' units')); li.appendChild(lndEl('b',null,'Delivered '+lndDay(last))); ul.appendChild(li); }); cc.appendChild(ul); w.appendChild(cc); }
+  }
+  w.appendChild(lndEl('div','trk-note','Existing units is what the client has after anything taken by us. Quantities come from the Finance tab; to change a number, edit the shipment there.'));
   sheet.appendChild(w); window.scrollTo(0,y);
 }
 function renderFinance(){
