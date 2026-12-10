@@ -1326,7 +1326,26 @@ nav button[aria-current="page"]{ background:var(--navy); color:#fff; }
 .pj2-chev.has{color:#a83232}
 .pj2-chev.has.open{color:#a83232}
 .pj2-notes{background:var(--surface-2);border:1px solid var(--line);border-top:none;padding:8px 12px 10px}
-.pj2-notes-ta{width:100%;min-height:70px;resize:vertical;font-family:var(--sans);font-size:13.5px;line-height:1.5;color:#12143a;background:#fff;border:2px solid;border-color:#6a6d82 #eef0fb #eef0fb #6a6d82;padding:9px 11px;box-sizing:border-box}
+.pj2-notes-ta{width:100%;min-height:58px;resize:vertical;overflow:hidden;font-family:var(--sans);font-size:13.5px;line-height:1.5;color:#12143a;background:#fff;border:2px solid;border-color:#6a6d82 #eef0fb #eef0fb #6a6d82;padding:9px 11px;box-sizing:border-box}
+.pj2-notes{padding:10px 14px 12px 46px}
+.pj2-sec{font-family:var(--sans);font-size:10.5px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--fg-mut);margin:0 0 4px}
+.pj2-sec.notes{margin-top:12px}
+.pj2-subs{display:flex;flex-direction:column}
+.pj2-sub{display:flex;align-items:center;gap:9px;padding:3px 0;border-bottom:1px solid var(--line)}
+.pj2-sub-chk{flex:none;width:18px;height:18px;border:2px solid #9a9db5;background:#fff;color:#fff;font-size:11px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}
+.pj2-sub-chk.on{background:#2f8f4e;border-color:#2f8f4e}
+.pj2-sub-chk.plus{border-style:dashed;color:#9a9db5;cursor:default}
+.pj2-sub-in{flex:1;min-width:0;background:none!important;border:none!important;box-shadow:none!important;font-family:var(--sans);font-size:14px;color:#12143a;padding:5px 2px}
+.pj2-sub-in:focus{outline:none;background:rgba(255,255,255,.75)!important}
+.pj2-sub.done .pj2-sub-in{text-decoration:line-through;color:var(--fg-mut)}
+.pj2-sub-x{flex:none;color:var(--fg-dim);background:none;border:none;font-size:11px;cursor:pointer;padding:4px 6px;opacity:0}
+.pj2-sub:hover .pj2-sub-x,.pj2-sub-in:focus~.pj2-sub-x{opacity:1}
+.pj2-sub-x:hover{color:#a83232}
+.pj2-sub.add{border-bottom:none}
+.pj2-subprog{flex:none;font-family:var(--sans);font-size:11.5px;font-weight:700;color:var(--fg-mut);font-variant-numeric:tabular-nums;cursor:pointer}
+.pj2-subprog.alldone{color:#2f8f4e}
+.pj2-subprog:empty{display:none}
+@media (max-width:720px){ .pj2-notes{padding-left:12px} .pj2-sub-x{opacity:1} }
 .pj-breakdown{font-family:var(--sans);font-size:12px;color:var(--fg-mut);background:var(--surface-2);border:1px solid var(--line);border-top:none;padding:6px 12px}
 .pj-docs{background:var(--surface);border:1px solid var(--line);margin-top:8px}
 .pj-docs-head{display:flex;align-items:center;justify-content:space-between;padding:8px 12px;font-family:var(--sans);font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--fg-mut)}
@@ -3325,12 +3344,25 @@ function projectTaskCard(p,t){
   // title (click opens notes; still editable)
   var title=document.createElement('input'); title.className='pj2-title'+(t.status==='complete'?' done':''); title.value=t.title||''; title.placeholder='Task name';
   title.onchange=function(){ t.title=title.value; saveLocal(); pushRemote(true); };
-  title.onclick=function(){ if(!notesOpen[t.id]){ notesOpen[t.id]=true; render(); } };
+  title.dataset.tid=t.id;
+  title.onclick=function(){ if(!notesOpen[t.id]){ var at=title.selectionStart; notesOpen[t.id]=true; render(); var nt=document.querySelector('.pj2-title[data-tid="'+t.id+'"]'); if(nt){ nt.focus(); try{ nt.setSelectionRange(at,at); }catch(e){} } } };
   card.appendChild(title);
 
+  // steps progress (tasks within the task)
+  if(!Array.isArray(t.subs)) t.subs=[];
+  var sprog=document.createElement('span'); sprog.className='pj2-subprog'; sprog.title='Steps done';
+  sprog.onclick=function(){ notesOpen[t.id]=!notesOpen[t.id]; render(); };
+  function paintProg(){
+    var n=t.subs.length, d=t.subs.filter(function(x){return x.done;}).length;
+    sprog.textContent=n?(d+'/'+n):''; sprog.className='pj2-subprog'+(n&&d===n?' alldone':'');
+    chev.className='pj2-chev'+(notesOpen[t.id]?' open':'')+((n||(t.notes&&t.notes.trim()))?' has':'');
+  }
+  card.appendChild(sprog);
+
   // notes toggle chevron
-  var chev=document.createElement('button'); chev.className='pj2-chev'+(notesOpen[t.id]?' open':'')+((t.notes&&t.notes.trim())?' has':'');
-  chev.innerHTML='&#9662;'; chev.title=notesOpen[t.id]?'Hide notes':'Notes';
+  var chev=document.createElement('button');
+  chev.innerHTML='&#9662;'; chev.title=notesOpen[t.id]?'Hide steps and notes':'Steps and notes';
+  paintProg();
   chev.onclick=function(e){ e.stopPropagation(); notesOpen[t.id]=!notesOpen[t.id]; render(); };
   card.appendChild(chev);
 
@@ -3366,11 +3398,57 @@ function projectTaskCard(p,t){
   // inline notes panel
   if(notesOpen[t.id]){
     var np=document.createElement('div'); np.className='pj2-notes';
-    var ta=document.createElement('textarea'); ta.className='pj2-notes-ta'; ta.placeholder='Jot notes for this task\u2026'; ta.value=t.notes||'';
-    ta.oninput=function(){ t.notes=ta.value; };
-    ta.onchange=function(){ t.notes=ta.value; saveLocal(); pushRemote(true); render(); };
+
+    // steps: tasks within the task. Everything here updates in place (no full redraw), so the cursor never drops while jotting.
+    var sh=document.createElement('div'); sh.className='pj2-sec'; sh.textContent='Steps'; np.appendChild(sh);
+    var sl=document.createElement('div'); sl.className='pj2-subs'; np.appendChild(sl);
+    var addIn;
+    function subSave(){ saveLocal(); pushRemote(); paintProg(); }
+    function subRow(sb){
+      var r=document.createElement('div'); r.className='pj2-sub'+(sb.done?' done':'');
+      var c=document.createElement('button'); c.className='pj2-sub-chk'+(sb.done?' on':''); c.innerHTML=sb.done?'&#10003;':'';
+      c.onclick=function(){ sb.done=!sb.done; r.className='pj2-sub'+(sb.done?' done':''); c.className='pj2-sub-chk'+(sb.done?' on':''); c.innerHTML=sb.done?'&#10003;':''; subSave(); };
+      var i=document.createElement('input'); i.className='pj2-sub-in'; i.value=sb.text||'';
+      i.oninput=function(){ sb.text=i.value; };
+      i.onchange=function(){ sb.text=i.value; subSave(); };
+      function drop(focusPrev){
+        var prev=r.previousSibling; t.subs=t.subs.filter(function(x){return x!==sb;}); r.remove(); subSave();
+        if(focusPrev){ var pi=prev&&prev.querySelector('.pj2-sub-in'); (pi||addIn).focus(); }
+      }
+      i.onkeydown=function(e){
+        if(e.key==='Enter'){ e.preventDefault(); var nx=r.nextSibling&&r.nextSibling.querySelector('.pj2-sub-in'); (nx||addIn).focus(); }
+        else if(e.key==='Backspace' && !i.value){ e.preventDefault(); drop(true); }
+      };
+      var x=document.createElement('button'); x.className='pj2-sub-x'; x.innerHTML='&#10005;'; x.title='Remove step'; x.tabIndex=-1;
+      x.onclick=function(){ drop(false); };
+      r.appendChild(c); r.appendChild(i); r.appendChild(x);
+      return r;
+    }
+    t.subs.forEach(function(sb){ sl.appendChild(subRow(sb)); });
+    function addSubs(text){
+      String(text||'').split(/\r?\n/).forEach(function(line){
+        line=line.replace(/^\s*(?:[-*\u2022]|\d+[.)])\s+/,'').trim(); if(!line) return;
+        var sb={ id:uid(), text:line, done:false }; t.subs.push(sb); sl.appendChild(subRow(sb));
+      });
+      subSave();
+    }
+    var ar=document.createElement('div'); ar.className='pj2-sub add';
+    var ap=document.createElement('span'); ap.className='pj2-sub-chk plus'; ap.textContent='+';
+    addIn=document.createElement('input'); addIn.className='pj2-sub-in'; addIn.placeholder='Add a step, press Enter for the next one';
+    addIn.onkeydown=function(e){ if(e.key==='Enter'){ e.preventDefault(); if(addIn.value.trim()){ addSubs(addIn.value); addIn.value=''; } } };
+    addIn.onblur=function(){ if(addIn.value.trim()){ addSubs(addIn.value); addIn.value=''; } };
+    addIn.onpaste=function(e){ var tx=(e.clipboardData||window.clipboardData).getData('text'); if(/\n/.test(tx)){ e.preventDefault(); addSubs(addIn.value+tx); addIn.value=''; } };
+    ar.appendChild(ap); ar.appendChild(addIn); np.appendChild(ar);
+
+    // notes sit at the bottom, under the steps
+    var nh=document.createElement('div'); nh.className='pj2-sec notes'; nh.textContent='Notes'; np.appendChild(nh);
+    var ta=document.createElement('textarea'); ta.className='pj2-notes-ta'; ta.placeholder='Anything else worth keeping\u2026'; ta.value=t.notes||'';
+    function grow(){ ta.style.height='auto'; ta.style.height=(ta.scrollHeight+4)+'px'; }
+    ta.oninput=function(){ t.notes=ta.value; grow(); };
+    ta.onchange=function(){ t.notes=ta.value; saveLocal(); pushRemote(true); paintProg(); };
     np.appendChild(ta);
     wrap.appendChild(np);
+    setTimeout(grow,0);
   }
   return wrap;
 }
