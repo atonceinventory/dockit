@@ -3287,15 +3287,13 @@ function projectBlock(p){
   // task cards
   var list=document.createElement('div'); list.className='pj2-list';
   var sortedTasks=p.tasks.map(function(t,i){ return {t:t,i:i}; }).sort(function(a,b){
-    var ac=(a.t.status==='complete')?0:1, bc=(b.t.status==='complete')?0:1;
-    if(ac!==bc) return ac-bc;
-    var ad=a.t.due||'', bd=b.t.due||'';
-    if(ad&&bd) return ad<bd?-1:(ad>bd?1:a.i-b.i);
-    if(ad) return -1;
-    if(bd) return 1;
-    return a.i-b.i;
+    return b.i-a.i;   // newest first: the task added last sits at the top
   }).map(function(x){ return x.t; }).filter(function(t){ return t.status!=='complete'; });
   sortedTasks.forEach(function(t){ list.appendChild(projectTaskCard(p,t)); });
+  // Add task sits above the list, since a new task lands at the top
+  var add=document.createElement('button'); add.className='pj-add'; add.textContent='+ Add task';
+  add.onclick=function(){ var nt={ id:uid(), title:'', status:'notstarted', prio:'medium', due:null, assignee:'griff', notes:'' }; p.tasks.push(nt); save(); render(); var ni=document.querySelector('.pj2-title[data-tid="'+nt.id+'"]'); if(ni) ni.focus(); };
+  block.appendChild(add);
   block.appendChild(list);
 
   // documents (Firebase Storage)
@@ -3324,9 +3322,6 @@ function projectBlock(p){
   }
   if(docErr[p.id]){ var er=document.createElement('div'); er.className='pj-doc-err'; er.textContent=docErr[p.id]; ds.appendChild(er); }
 
-  var add=document.createElement('button'); add.className='pj-add'; add.textContent='+ Add task';
-  add.onclick=function(){ p.tasks.push({ id:uid(), title:'', status:'notstarted', prio:'medium', due:null, assignee:'griff', notes:'' }); save(); render(); };
-  block.appendChild(add);
   block.appendChild(ds);
   return block;
 }
