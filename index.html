@@ -761,6 +761,13 @@ select.lnd-in{height:32px;padding:3px 6px;line-height:1.3;-webkit-appearance:men
 .lnd-tally li b{white-space:nowrap}
 .lnd-tally li.eq{font-weight:800;font-size:15px;border-bottom:2px solid #6a6d82}
 .lnd-tally li.gap{border-bottom:0;padding:4px 0}
+.inv-pill{display:inline-block;font-size:11px;font-weight:800;padding:3px 10px;border-radius:999px;background:#ffe9a8;color:#5a4300;white-space:nowrap}
+.inv-pill.done{background:#cfeeda;color:#14562b}
+.inv-grp th{background:rgba(20,38,74,.09);font-weight:800;text-align:left;padding:7px 10px}
+.inv-table td.num{text-align:right;padding:8px 10px;white-space:nowrap}.inv-table td.big{font-weight:800;font-size:14px}
+.inv-table tbody th{text-align:left;font-weight:600;white-space:normal;padding:8px 10px}
+.inv-table tbody th .sub{display:block;font-size:11px;font-weight:400;color:var(--fg-mut)}
+.inv-table td .sub{display:block;font-size:11px;font-weight:700}
 .cal-task.cal-trk{background:linear-gradient(#ffd84a,#f2b800)!important;color:#1a1a1a!important;text-shadow:none!important}
 .cal-task.cal-trk.done{background:linear-gradient(#4fb873,#1e7a3c)!important;color:#fff!important}
 .trk-cal{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin-top:12px;padding-top:10px;border-top:1px solid var(--line);font-size:12.5px}
@@ -2368,7 +2375,7 @@ function subscribe(){
   fbUnsub = docRefShared().onSnapshot({ includeMetadataChanges:false },
     function(snap){
       lndSynced = true; setTimeout(trkRefreshAll, 4000); if(!S.trackSeed) setTimeout(function(){ if(!S.trackSeed && S.page==='tracking') render(); }, 60);
-      if((S.landedSeed||0)<6) setTimeout(function(){ if((S.landedSeed||0)<6 && S.page==='landed') render(); }, 60);
+      if((S.landedSeed||0)<7) setTimeout(function(){ if((S.landedSeed||0)<7 && (S.page==='landed' || S.page==='inventory')) render(); }, 60);
       if(!snap.exists){ pushRemote(true); return; }        // seed from this device
       var row = snap.data();
       if(row && row.device === DEVICE_ID){ setSync('ok'); return; }
@@ -4659,7 +4666,7 @@ function lndSorted(){ return (S.landed||[]).slice().sort(function(a,b){ return S
 function lndSeed(){
   /* v2: CB01 as packed by the factory (packing list and box sizes from 3 Dec 2026) */
   var seedV=S.landedSeed||0;
-  if(seedV>=6) return;
+  if(seedV>=7) return;
   if(fbConfigured() && fbUser && isMember() && !lndSynced) return;   /* wait for the shared copy first */
   if(!S.landed) S.landed=[];
   if(seedV<2){
@@ -4717,14 +4724,24 @@ function lndSeed(){
   }
   /* v6 (7 Dec 2026): final freight. Everything for Solis went by sea (6 boxes, US$320); Romeo and GMC went by air
      with DHL (US$207, tracking 7009811852). The other options are removed. Prices are left exactly as typed. */
-  var c6=S.landed.filter(function(x){ return x.id==='cb01'; })[0];
+  var c6=seedV<6 ? S.landed.filter(function(x){ return x.id==='cb01'; })[0] : null;
   if(c6){
     var sea=[], air=[];
     (c6.boxes||[]).forEach(function(b){ var ls=(c6.lines||[]).filter(function(l){ return lndKey(l.box)===lndKey(b.no) && lndNum(l.units)>0; }); if(!ls.length) return; if(ls.every(function(l){ return lndKey(l.client)==='solis'; })) sea.push(b.id); else air.push(b.id); });
     var fin={ id:uid(), name:'Solis by sea, Romeo and GMC by air', parts:[{ id:uid(), label:'All Solis by sea, 6 boxes', amt:320, boxes:sea }, { id:uid(), label:'Romeo and GMC by air, DHL', amt:207, boxes:air }] };
     c6.options=[fin]; c6.plan=fin.id; if(!c6.track) c6.track='Air: DHL 7009811852';
   }
-  S.landedSeed=6; saveLocal(); pushRemote(true);
+  /* v7 (10 Dec 2026): Inventory ordered tab. The four tees Griff and Holly took are tied back to the Romeo lines they
+     came from, and the air freight (DHL 7009811852) is marked as delivered on 10 Dec. */
+  var c7=S.landed.filter(function(x){ return x.id==='cb01'; })[0];
+  if(c7){
+    (c7.lines||[]).forEach(function(l){
+      var m=/^(.+?) \(taken by/i.exec(String(l.style||'')); if(!m || l.takenFrom) return;
+      var src=(c7.lines||[]).filter(function(x){ return x!==l && lndKey(x.style)===lndKey(m[1]) && lndKey(x.client)!=='gmc'; })[0]; if(src) l.takenFrom=src.id;
+    });
+    (c7.options||[]).forEach(function(o){ (o.parts||[]).forEach(function(pt){ if(/air/i.test(pt.label||'') && /dhl/i.test(pt.label||'')){ if(!pt.track) pt.track='7009811852'; if(!pt.delivered) pt.delivered='2026-12-10'; } }); });
+  }
+  S.landedSeed=7; saveLocal(); pushRemote(true);
 }
 /* all the sums for one shipment */
 function lndOpts(sh){
@@ -5356,6 +5373,94 @@ function renderTracking(){
   window.scrollTo(0,y);
   if(keep){ var el=sheet.querySelector('[data-k="'+keep+'"]'); if(el) el.focus(); }
 }
+/* ═══ Inventory ordered (Charlie's Blanks): what is on order, per freight leg, read from the landed-cost shipments.
+   Each leg shows ordered, made, taken by us and the units that exist for the client. A delivered leg moves to the archive. ═══ */
+var INV = { showArchive:false };
+function invLegs(sh){
+  var opts=lndOpts(sh), opt=opts.filter(function(o){ return o.id===sh.plan; })[0]||opts[0], legs=[], used={};
+  (opt.parts||[]).forEach(function(pt, i){
+    var nos={}; (sh.boxes||[]).forEach(function(b){ if(pt.all || (pt.boxes||[]).indexOf(b.id)!==-1) nos[lndKey(b.no)]=1; });
+    var lines=(sh.lines||[]).filter(function(l){ return !used[l.id] && nos[lndKey(l.box)] && lndNum(l.units)>0; });
+    lines.forEach(function(l){ used[l.id]=1; });
+    if(lines.length) legs.push({ sh:sh, pt:pt, label:pt.label||('Freight line '+(i+1)), lines:lines });
+  });
+  var rest=(sh.lines||[]).filter(function(l){ return !used[l.id] && lndNum(l.units)>0; });
+  if(rest.length) legs.push({ sh:sh, pt:null, label:'No freight assigned yet', lines:rest });
+  return legs;
+}
+function invParcel(pt){ return (pt && pt.track) ? (S.tracking||[]).filter(function(x){ return x.number===pt.track; })[0] : null; }
+function invDelivered(pt){
+  if(!pt) return '';
+  if(pt.delivered) return pt.delivered;
+  var t=invParcel(pt); if(t && t.last && t.last.code==='delivered' && t.last.when){ var d=new Date(t.last.when); if(!isNaN(d)) return isoOf(d); }
+  return '';
+}
+function renderInventory(){
+  lndSeed(); trkRefreshAll();
+  var y=window.scrollY;
+  sheet.innerHTML='';
+  var w=lndEl('div','fin lnd');
+  var head=lndEl('div','fin-head'); head.appendChild(lndEl('h2',null,'Inventory ordered')); w.appendChild(head);
+  w.appendChild(lndEl('div','fin-upd','Shared with the team · read from the Finance shipments, one block per freight leg · a delivered leg moves to the archive'));
+  var legs=[]; lndSorted().forEach(function(sh){ if((sh.lines||[]).some(function(l){ return lndNum(l.units)>0; })) legs=legs.concat(invLegs(sh)); });
+  var open=legs.filter(function(g){ return !invDelivered(g.pt); }), done=legs.filter(function(g){ return invDelivered(g.pt); });
+
+  function block(g){
+    var sh=g.sh, pt=g.pt, del=invDelivered(pt), parcel=invParcel(pt), card=lndEl('div','fin-card');
+    var hd=lndEl('div','trk-head'), left=lndEl('div');
+    left.appendChild(lndEl('div','trk-name',(sh.name||'Shipment')+' · '+g.label));
+    var st = del ? 'Delivered '+lndDay(del) : ((parcel && parcel.last && parcel.last.status) ? parcel.last.status : 'On order');
+    var sub=lndEl('div','trk-sub'); sub.appendChild(lndEl('span','inv-pill'+(del?' done':''),st));
+    if(pt && pt.track) sub.appendChild(document.createTextNode('  DHL '+pt.track));
+    left.appendChild(sub); hd.appendChild(left);
+    var tools=lndEl('div','fin-tools');
+    if(pt && !del){
+      var ti=lndEl('input','lnd-in'); ti.placeholder='Tracking number'; ti.value=pt.track||''; ti.dataset.k='inv-trk-'+pt.id; ti.style.cssText='width:150px;text-align:left'; ti.title='With a DHL number in here the leg archives itself when DHL marks it delivered';
+      ti.onchange=function(){ var n=trkNumber(ti.value); if(n){ pt.track=n; if(!(S.tracking||[]).some(function(x){ return x.number===n; })){ if(!S.tracking) S.tracking=[]; S.tracking.push({ id:uid(), label:(sh.name||'Shipment')+': '+g.label, carrier:'DHL', number:n, at:Date.now() }); } } else delete pt.track; lndSave(); renderInventory(); };
+      tools.appendChild(ti);
+      var mk=lndEl('button','act','Mark delivered'); mk.onclick=function(){ var d=new Date(); pt.delivered=isoOf(d); lndSave(); renderInventory(); }; tools.appendChild(mk);
+    }
+    if(pt && pt.delivered){ var un=lndEl('button','act','Move back to on order'); un.onclick=function(){ delete pt.delivered; lndSave(); renderInventory(); }; tools.appendChild(un); }
+    hd.appendChild(tools); card.appendChild(hd);
+
+    var t=lndEl('table','fin-table lnd-table inv-table'); t.style.marginTop='12px';
+    t.innerHTML='<thead><tr><th>Item</th><th>Ordered</th><th>Made</th><th>Taken by us</th><th>Existing units</th></tr></thead>';
+    var tb=lndEl('tbody'), clients=[], by={}, tot={ o:0, m:0, k:0, e:0 };
+    g.lines.forEach(function(l){ var k=lndKey(l.client)||'(no client)'; if(!by[k]){ by[k]={ name:String(l.client||'').trim()||'(no client)', lines:[] }; clients.push(k); } by[k].lines.push(l); });
+    clients.forEach(function(k){
+      var gr=lndEl('tr','inv-grp'), gh=lndEl('th',null,by[k].name); gh.colSpan=5; gr.appendChild(gh); tb.appendChild(gr);
+      by[k].lines.forEach(function(l){
+        var units=lndNum(l.units), taken=0; (sh.lines||[]).forEach(function(x){ if(x.takenFrom===l.id) taken+=lndNum(x.units); });
+        var isTaken=!!l.takenFrom, made=isTaken?null:units+taken, ord=lndNum(l.ordered)>0?lndNum(l.ordered):null;
+        var tr=lndEl('tr'), th=lndEl('th',null,l.style||'Style'); if(String(l.box||'')) th.appendChild(lndEl('span','sub','Box '+l.box)); tr.appendChild(th);
+        tr.appendChild(lndEl('td','num',ord===null?'—':String(ord)));
+        var md=lndEl('td','num',made===null?'—':String(made)); if(made!==null && ord!==null && made!==ord) md.appendChild(lndEl('span','sub'+(made>ord?' lnd-up':' lnd-down'),(made>ord?'+':'−')+Math.abs(made-ord)+' vs order')); tr.appendChild(md);
+        tr.appendChild(lndEl('td','num',taken?String(taken):'—'));
+        tr.appendChild(lndEl('td','num big',String(units)));
+        tb.appendChild(tr);
+        if(ord!==null) tot.o+=ord; if(made!==null) tot.m+=made; tot.k+=taken; tot.e+=units;
+      });
+    });
+    t.appendChild(tb);
+    var tf=lndEl('tfoot'), fr=lndEl('tr'); fr.appendChild(lndEl('th',null,'Total')); [tot.o, tot.m, tot.k||'—', tot.e].forEach(function(v){ var d=lndEl('td',null,String(v)); d.style.textAlign='right'; fr.appendChild(d); }); tf.appendChild(fr); t.appendChild(tf);
+    card.appendChild(t);
+    return card;
+  }
+
+  var h1=lndEl('div','fin-ch','On order ('+open.length+')'); h1.style.margin='14px 0 0'; w.appendChild(h1);
+  if(!open.length){ var em=lndEl('div','fin-card'); em.appendChild(lndEl('div','fin-gst-msg','Nothing on order. Everything has been delivered.')); w.appendChild(em); }
+  open.forEach(function(g){ w.appendChild(block(g)); });
+
+  var h2=lndEl('div','fin-head'); h2.style.marginTop='22px';
+  h2.appendChild(lndEl('div','fin-ch','Delivered archive ('+done.length+')'));
+  if(done.length){ var tg=lndEl('button','act',INV.showArchive?'Hide':'Show'); tg.onclick=function(){ INV.showArchive=!INV.showArchive; renderInventory(); }; var tt=lndEl('div','fin-tools'); tt.appendChild(tg); h2.appendChild(tt); }
+  w.appendChild(h2);
+  if(!done.length) w.appendChild(lndEl('div','trk-note','Nothing delivered yet.'));
+  else if(INV.showArchive) done.slice().reverse().forEach(function(g){ w.appendChild(block(g)); });
+  else { var ul=lndEl('ul','lnd-list'); ul.style.marginTop='6px'; done.slice().reverse().forEach(function(g){ var li=lndEl('li'), n=0; g.lines.forEach(function(l){ n+=lndNum(l.units); }); li.appendChild(lndEl('span',null,(g.sh.name||'Shipment')+' · '+g.label+' · '+n+' units')); li.appendChild(lndEl('b',null,'Delivered '+lndDay(invDelivered(g.pt)))); ul.appendChild(li); }); var cc=lndEl('div','fin-card'); cc.appendChild(ul); w.appendChild(cc); }
+  w.appendChild(lndEl('div','trk-note','Quantities come from the Finance tab. Existing units is what the client has after anything taken by us. To change a number, edit the shipment in Finance.'));
+  sheet.appendChild(w); window.scrollTo(0,y);
+}
 function renderFinance(){
   sheet.innerHTML='';
   var w=document.createElement('div'); w.className='fin';
@@ -5688,7 +5793,7 @@ function render(){
   // per-business tabs
   var TABS = {
     gmc: [hubTabs()[0],['finance','Finance'],['signals','Signals'],['ideas','Ideas']].concat(hubTabs().slice(1)),
-    cb: [['tasks','Tasks'],['landed','Finance'],['projects','Projects'],['tracking','Tracking'],['calendar','Calendar']],
+    cb: [['tasks','Tasks'],['landed','Finance'],['inventory','Inventory ordered'],['projects','Projects'],['tracking','Tracking'],['calendar','Calendar']],
     me:[['tasks','To-do'],['jot','Jot'],['calendar','Calendar']],
     pit:[['tasks','Tasks'],['grid','Grid'],['store','Store'+(ST_UNFUL?' <span style="background:#a32222;color:#fff;border-radius:9px;padding:0 6px;font-size:11px;">'+ST_UNFUL+'</span>':'')],['calendar','Calendar']]
   };
@@ -5742,6 +5847,7 @@ function render(){
   if(S.page==='finance'){ document.getElementById('headcount').textContent=''; renderFinance(); return; }
   if(S.page==='landed'){ document.getElementById('headcount').textContent=''; renderLanded(); return; }
   if(S.page==='tracking'){ document.getElementById('headcount').textContent=''; renderTracking(); return; }
+  if(S.page==='inventory'){ document.getElementById('headcount').textContent=''; renderInventory(); return; }
   if(S.page==='signals'){ document.getElementById('headcount').textContent=''; renderSignals(); return; }
 
   var dockEl=document.getElementById('dock'); if(dockEl) dockEl.style.display='none';  // business is the scope
