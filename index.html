@@ -761,6 +761,11 @@ select.lnd-in{height:32px;padding:3px 6px;line-height:1.3;-webkit-appearance:men
 .lnd-tally li b{white-space:nowrap}
 .lnd-tally li.eq{font-weight:800;font-size:15px;border-bottom:2px solid #6a6d82}
 .lnd-tally li.gap{border-bottom:0;padding:4px 0}
+.cal-task.cal-trk{background:linear-gradient(#ffd84a,#f2b800)!important;color:#1a1a1a!important;text-shadow:none!important}
+.cal-task.cal-trk.done{background:linear-gradient(#4fb873,#1e7a3c)!important;color:#fff!important}
+.trk-cal{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin-top:12px;padding-top:10px;border-top:1px solid var(--line);font-size:12.5px}
+.trk-cal label{display:inline-flex;align-items:center;gap:6px}
+.trk-cal input[type=date]{font:inherit;font-size:13px;padding:4px 6px;border:1px solid #9aa0b8;background:#fff;color:#14264a}
 /* ── Tracking (Charlie's Blanks) ── */
 .trk-add{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr) auto;gap:10px;align-items:end}
 .trk-add label{display:block;font-family:var(--mono);font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:var(--fg-mut);font-weight:700}
@@ -2308,6 +2313,8 @@ function calMap(){
     if(CAL_LANES.indexOf(t.lane)===-1 || !t.due || t.done || !/^\d{4}-\d{2}-\d{2}$/.test(t.due)) return;
     m[t.id]={ id:t.id, title:String(t.text||'').slice(0,200), date:t.due, lane:t.lane };
   });
+  /* tracked parcels: one invite each, on the day DHL expects it (Logistics Pit parcels go to Griff only) */
+  (S.tracking||[]).forEach(function(it){ var d=trkDate(it); if(!d) return; m['trk-'+it.id]={ id:'trk-'+it.id, title:trkTitle(it).slice(0,200), date:d, lane:it.pit?'pit':'cb' }; });
   return m;
 }
 function calSnapshot(){ calSnap=calMap(); }
@@ -2360,7 +2367,7 @@ function subscribe(){
   // shared document (everyone)
   fbUnsub = docRefShared().onSnapshot({ includeMetadataChanges:false },
     function(snap){
-      lndSynced = true; if(!S.trackSeed) setTimeout(function(){ if(!S.trackSeed && S.page==='tracking') render(); }, 60);
+      lndSynced = true; setTimeout(trkRefreshAll, 4000); if(!S.trackSeed) setTimeout(function(){ if(!S.trackSeed && S.page==='tracking') render(); }, 60);
       if((S.landedSeed||0)<6) setTimeout(function(){ if((S.landedSeed||0)<6 && S.page==='landed') render(); }, 60);
       if(!snap.exists){ pushRemote(true); return; }        // seed from this device
       var row = snap.data();
@@ -3966,6 +3973,8 @@ function renderCalendar(){
   var byDate={};
   var calLane=S.lane||'gmc';
   S.tasks.forEach(function(t){ if(t.lane===calLane && t.due){ (byDate[t.due]=byDate[t.due]||[]).push(t); } });
+  (S.tracking||[]).forEach(function(it){ var d=trkDate(it); if(!d || trkLanes(it).indexOf(calLane)===-1) return; (byDate[d]=byDate[d]||[]).push({ id:'trk-'+it.id, text:trkTitle(it), done:!!(it.last && it.last.code==='delivered'), _trk:it }); });
+  trkRefreshAll();
 
   // weekday header
   var grid=document.createElement('div'); grid.className='cal-grid';
@@ -3989,9 +3998,9 @@ function renderCalendar(){
 
     var items=byDate[iso]||[];
     items.forEach(function(t){
-      var pill=document.createElement('div'); pill.className='cal-task'+(t.done?' done':'');
+      var pill=document.createElement('div'); pill.className='cal-task'+(t.done?' done':'')+(t._trk?' cal-trk':'');
       pill.textContent=t.text||'(untitled)'; pill.title=t.text||'';
-      (function(t){ pill.onclick=function(e){ e.stopPropagation(); openDetail(t); }; })(t);   // open the task itself, on the calendar
+      (function(t){ pill.onclick=function(e){ e.stopPropagation(); if(t._trk) trkOpen(t._trk); else openDetail(t); }; })(t);   // open the task itself, on the calendar
       cell.appendChild(pill);
     });
 
@@ -4014,7 +4023,7 @@ function renderCalendar(){
       var dot=document.createElement('span'); dot.className='dot';
       var tx=document.createElement('span'); tx.textContent=t.text||'(untitled)';
       it.appendChild(dot); it.appendChild(tx);
-      (function(t){ it.onclick=function(){ openDetail(t); }; })(t);
+      (function(t){ it.onclick=function(){ if(t._trk) trkOpen(t._trk); else openDetail(t); }; })(t);
       panel.appendChild(it);
     });
     sheet.appendChild(panel);
@@ -5230,6 +5239,19 @@ function trkSeed(){
     S.tracking.push({ id:uid(), label:'CB01 air freight: Romeo and GMC boxes', carrier:'DHL', number:'7009811852', at:Date.now() });
   S.trackSeed=1; saveLocal(); pushRemote(true);
 }
+/* the day a parcel lands on the calendar: delivered date, else a date typed by hand, else DHL's estimate, else today once it is out for delivery */
+function trkDate(it){
+  var day=function(x){ var t=new Date(x); return (x && !isNaN(t)) ? isoOf(t) : ''; }, l=it.last||{};
+  if(l.code==='delivered' && l.when) return day(l.when);
+  if(it.due && /^\d{4}-\d{2}-\d{2}$/.test(it.due)) return it.due;
+  if(l.eta) return day(l.eta);
+  if(l.out && l.when) return day(l.when);
+  return '';
+}
+function trkLanes(it){ return it.pit ? ['pit'] : ['gmc','cb']; }
+function trkTitle(it){ var l=it.last||{}; return (l.code==='delivered'?'Delivered: ':(l.out?'Out for delivery: ':'Arriving: '))+(it.label||'Parcel')+' ('+(it.carrier||'DHL')+' '+it.number+')'; }
+function trkOpen(it){ if(hub==='cb'){ S.page='tracking'; render(); window.scrollTo(0,0); } else window.open(trkUrl(it.number), '_blank', 'noopener'); }
+function trkRefreshAll(){ (S.tracking||[]).forEach(function(it){ if(!(it.last && it.last.code==='delivered')) trkLoad(it, false); }); }
 function trkLoad(it, force){
   if(!it.number || TRK.loading[it.id]) return;
   if(!force && TRK.at[it.id] && Date.now()-TRK.at[it.id] < 10*60*1000) return;
@@ -5239,8 +5261,13 @@ function trkLoad(it, force){
   .then(function(r){ return r.json(); })
   .then(function(d){
     TRK.loading[it.id]=false; TRK.at[it.id]=Date.now(); TRK.live[it.id]=d;
-    if(d && d.ok){ var last={ code:d.code, status:d.status, where:d.where, when:d.when, eta:d.eta, checked:Date.now() }; if(JSON.stringify([it.last&&it.last.code, it.last&&it.last.status, it.last&&it.last.when])!==JSON.stringify([last.code,last.status,last.when])){ it.last=last; saveLocal(); pushRemote(); } else it.last=last; }
-    if(S.page==='tracking') renderTracking();
+    if(d && d.ok){
+      var out=d.code!=='delivered' && /out (with courier )?for delivery|with delivery courier|out with courier/i.test(String(d.status||'')+' '+String(d.detail||''));
+      var last={ code:d.code, status:d.status, where:d.where, when:d.when, eta:d.eta, out:out, checked:Date.now() }, was=it.last||{};
+      var changed=JSON.stringify([was.code,was.status,was.when,was.eta||'',!!was.out])!==JSON.stringify([last.code,last.status,last.when,last.eta||'',!!last.out]);
+      it.last=last; if(changed){ saveLocal(); pushRemote(); }
+    }
+    if(S.page==='tracking') renderTracking(); else if(S.page==='calendar') render();
   }).catch(function(e){ TRK.loading[it.id]=false; TRK.at[it.id]=Date.now(); TRK.live[it.id]={ ok:false, error:e.message||String(e) }; if(S.page==='tracking') renderTracking(); });
 }
 function renderTracking(){
@@ -5258,16 +5285,17 @@ function renderTracking(){
   var iName=fld('What is it', 'trk-name', 'e.g. CB02 air freight');
   var iNum=fld('DHL tracking number or link', 'trk-num', 'e.g. 7009811852 or a DHL tracking link');
   var go=lndEl('button','act','Track'); go.style.padding='9px 18px'; row.appendChild(go);
+  var pitL=lndEl('label'), pitC=lndEl('input','lnd-chk'); pitC.type='checkbox'; pitC.dataset.k='trk-pit'; pitL.style.cssText='display:inline-flex;align-items:center;gap:6px;font-size:12.5px;margin-top:10px'; pitL.appendChild(pitC); pitL.appendChild(document.createTextNode('Logistics Pit product (goes on the Logistics Pit calendar only)'));
   var msg=lndEl('div','trk-note'); msg.style.display='none';
   function doAdd(){
     var raw=iNum.value.trim(), n=trkNumber(raw); if(!raw) { iNum.focus(); return; }
     if(!n){ msg.style.display=''; msg.className='trk-note lnd-up'; msg.textContent='That link has no tracking number in it, so there is nothing to look up. Paste the tracking number itself (DHL Express numbers are 10 digits).'; iNum.focus(); return; }
     if(!S.tracking) S.tracking=[];
-    var it={ id:uid(), label:iName.value.trim()||('Parcel '+n), carrier:'DHL', number:n, at:Date.now() }; if(/^https?:/i.test(raw)) it.link=raw;
+    var it={ id:uid(), label:iName.value.trim()||('Parcel '+n), carrier:'DHL', number:n, at:Date.now() }; if(/^https?:/i.test(raw)) it.link=raw; if(pitC.checked) it.pit=true;
     S.tracking.push(it); saveLocal(); pushRemote(); iName.value=''; iNum.value=''; renderTracking();
   }
   go.onclick=doAdd; iNum.onkeydown=function(e){ if(e.key==='Enter') doAdd(); }; iName.onkeydown=function(e){ if(e.key==='Enter') iNum.focus(); };
-  add.appendChild(row); add.appendChild(msg); w.appendChild(add);
+  add.appendChild(row); add.appendChild(pitL); add.appendChild(msg); w.appendChild(add);
 
   var list=(S.tracking||[]).slice().sort(function(a,b){ return (b.at||0)-(a.at||0); });
   if(!list.length){ var em=lndEl('div','fin-card'); em.appendChild(lndEl('div','fin-gst-msg','Nothing being tracked yet.')); w.appendChild(em); }
@@ -5300,6 +5328,18 @@ function renderTracking(){
       d.events.forEach(function(e){ var li=lndEl('li'), tm=lndEl('time',null,trkWhen(e.when)), bd=lndEl('div',null,e.text||''); if(e.where) bd.appendChild(lndEl('span',null,e.where)); li.appendChild(tm); li.appendChild(bd); ul.appendChild(li); });
       card.appendChild(ul);
     }
+    var cl=lndEl('div','trk-cal'), cd=trkDate(it), delivered=!!(it.last && it.last.code==='delivered');
+    var when=cd ? isoToDate(cd).toLocaleDateString('en-AU',{ weekday:'short', day:'numeric', month:'short' }) : '';
+    cl.appendChild(lndEl('b',null, cd ? ((delivered?'Delivered ':'On the calendar for ')+when+' · '+(it.pit?'Logistics Pit':'GMC and Charlie’s Blanks')) : 'Not on the calendar yet: DHL has not given an arrival date'));
+    if(!delivered){
+      var dl=lndEl('label',null,'Expected arrival'), di=lndEl('input'); di.type='date'; di.value=it.due||''; di.dataset.k='trk-due-'+it.id; di.title='Set a date yourself. DHL’s own date takes over once it is delivered.';
+      di.onchange=function(){ if(di.value) it.due=di.value; else delete it.due; saveLocal(); pushRemote(); renderTracking(); };
+      dl.appendChild(di); cl.appendChild(dl);
+    }
+    var pl=lndEl('label'), pc=lndEl('input','lnd-chk'); pc.type='checkbox'; pc.checked=!!it.pit; pc.dataset.k='trk-pit-'+it.id;
+    pc.onchange=function(){ if(pc.checked) it.pit=true; else delete it.pit; saveLocal(); pushRemote(); renderTracking(); };
+    pl.appendChild(pc); pl.appendChild(document.createTextNode('Logistics Pit product')); cl.appendChild(pl);
+    card.appendChild(cl);
     var note='';
     if(TRK.loading[it.id] && !last) note='Checking with DHL…';
     else if(live && !live.ok){
@@ -5650,7 +5690,7 @@ function render(){
     gmc: [hubTabs()[0],['finance','Finance'],['signals','Signals'],['ideas','Ideas']].concat(hubTabs().slice(1)),
     cb: [['tasks','Tasks'],['landed','Finance'],['projects','Projects'],['tracking','Tracking'],['calendar','Calendar']],
     me:[['tasks','To-do'],['jot','Jot'],['calendar','Calendar']],
-    pit:[['tasks','Tasks'],['grid','Grid'],['store','Store'+(ST_UNFUL?' <span style="background:#a32222;color:#fff;border-radius:9px;padding:0 6px;font-size:11px;">'+ST_UNFUL+'</span>':'')]]
+    pit:[['tasks','Tasks'],['grid','Grid'],['store','Store'+(ST_UNFUL?' <span style="background:#a32222;color:#fff;border-radius:9px;padding:0 6px;font-size:11px;">'+ST_UNFUL+'</span>':'')],['calendar','Calendar']]
   };
   var tabs = TABS[hub] || null;
   if(tabs){
