@@ -49,7 +49,7 @@ export default async function handler(req, res) {
       number: s.id || n,
       service: s.service || '',
       code: st.statusCode || 'unknown',
-      status: st.status || st.description || '',
+      status: (st.status && !/^[0-9]+$/.test(String(st.status)) ? st.status : '') || st.description || '',   // DHL Express sends a numeric code in status
       detail: st.description || '',
       where: place(st.location),
       when: st.timestamp || '',
@@ -58,7 +58,7 @@ export default async function handler(req, res) {
       to: place(s.destination),
       pieces: (s.details && s.details.totalNumberOfPieces) || null,
       events: (s.events || []).slice(0, 40).map(function (e) {
-        return { when: e.timestamp || '', where: place(e.location), code: e.statusCode || '', text: e.description || e.status || '' };
+        return { when: e.timestamp || '', where: place(e.location), code: e.statusCode || '', text: e.description || (e.status && !/^[0-9]+$/.test(String(e.status)) ? e.status : '') || '' };
       })
     });
   } catch (e) {
