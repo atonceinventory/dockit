@@ -1910,6 +1910,8 @@ html{ -webkit-text-size-adjust:100%; text-size-adjust:100%; }
 @media (max-width:899px){
   input, select, textarea, #cap, .ct-in, .tm-in, .aud-url, .aud-seg, .pj-name, .pj2-title, .pj2-notes-ta, .landing .gmc-body input{ font-size:16px!important; }
 }
+/* auto capitals: words already saved show with a capital first letter (typing is handled in the script) */
+.txt::first-letter,.pcard-name::first-letter,.ct-name::first-letter,.pick-name::first-letter,.trk-name::first-letter,.pj-doc-name::first-letter,.detail-title::first-letter,.cal-ev::first-letter{text-transform:uppercase}
 </style>
 <script type="text/javascript">
     (function(c,l,a,r,i,t,y){
@@ -7779,6 +7781,44 @@ paintPill();
 document.getElementById('syncpill').onclick=function(){
   S.showSync = !S.showSync; if(S.showSync) S.showLogos=false; save(); render();
 };
+
+/* ═══ auto capitals ═══════════════════════════════════════
+   Griff hates lowercase: anything typed into Docket starts with a capital, and so does each new sentence
+   (after ". ", "! ", "? " or a new line). Phones get the Shift key on too. Left alone: emails, links, web
+   addresses, SKUs, tracking numbers, sizes, amounts, passwords, search and filter boxes. A field can opt out
+   with data-nocap. Words already saved show with a capital first letter too (CSS below). */
+(function(){
+  var SKIP_TYPES={email:1,url:1,password:1,tel:1,number:1,date:1,month:1,search:1,file:1,checkbox:1,radio:1,hidden:1,color:1,range:1,time:1,'datetime-local':1};
+  var SKIP_HINT=/url|website|https?:|www|sku|tracking|e-?mail|@|password|size|filter|search|keyword|code|amount|cost|price|\$|0\.00/i;
+  function skip(el){
+    if(!el || (el.dataset && el.dataset.nocap!==undefined)) return true;
+    if(el.tagName==='INPUT'){ var t=(el.getAttribute('type')||'text').toLowerCase(); if(SKIP_TYPES[t]) return true; }
+    else if(el.tagName!=='TEXTAREA') return true;
+    return SKIP_HINT.test([el.placeholder||'',el.name||'',el.id||'',typeof el.className==='string'?el.className:''].join(' '));
+  }
+  function looksLikeLink(v){ return /^\s*(https?:|www\.|@)/i.test(v) || /^\s*\S+@\S+/.test(v) || /^\s*[^\s]+\.(com|au|io|co|net|org|app|shop)\b/i.test(v); }
+  function caps(v){
+    return v.replace(/^(\s*)([a-z])/, function(_,a,b){ return a+b.toUpperCase(); })
+            .replace(/([.!?]\s+|\n\s*)([a-z])/g, function(_,a,b){ return a+b.toUpperCase(); });
+  }
+  // capture phase: runs before Docket's own input handlers, so what gets saved already has the capitals
+  document.addEventListener('input', function(e){
+    var el=e.target; if(e.isComposing || skip(el)) return;
+    var v=el.value; if(!v || looksLikeLink(v)) return;
+    var n=caps(v); if(n===v) return;
+    var a=el.selectionStart, b=el.selectionEnd; el.value=n;
+    try{ el.setSelectionRange(a,b); }catch(_){}
+  }, true);
+  // phones: start each field with the Shift key on
+  function mark(root){
+    (root.querySelectorAll ? root.querySelectorAll('input,textarea') : []).forEach(function(el){
+      if(!el.hasAttribute('autocapitalize')) el.setAttribute('autocapitalize', skip(el)?'off':'sentences');
+    });
+  }
+  mark(document);
+  new MutationObserver(function(list){ list.forEach(function(m){ m.addedNodes.forEach(function(n){ if(n.nodeType===1){ if(n.matches && n.matches('input,textarea')) mark(n.parentNode||n); else mark(n); } }); }); })
+    .observe(document.body,{childList:true,subtree:true});
+})();
 
 /* ═══ service worker ══════════════════════════════════════ */
 if('serviceWorker' in navigator && location.protocol!=='blob:'){
