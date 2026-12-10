@@ -3370,13 +3370,12 @@ function projectTaskCard(p,t){
   var ss=document.createElement('select'); ss.className='pj2-status'; ss.dataset.s=t.status||'notstarted';
   PSTATUS.forEach(function(o){ var op=document.createElement('option'); op.value=o[0]; op.textContent=o[1]; if(t.status===o[0])op.selected=true; ss.appendChild(op); });
   ss.onchange=function(){ t.status=ss.value; save(); render(); };
-  card.appendChild(ss);
+  // status picker and date button are off the row (kept simple: tick it or leave it); saved status and dates stay on the task
 
   // due
   var dd=document.createElement('button'); dd.className='pj2-due'+(t.due?(' '+fmtDue(t.due).cls):'');
   dd.textContent = t.due ? fmtDue(t.due).label : '+ Date';
   dd.onclick=function(){ openCal(t.due, function(iso){ t.due=iso; save(); render(); }); };
-  card.appendChild(dd);
 
   // per-task timer
   var tRunning = S.timer && S.timer.taskId===t.id;
