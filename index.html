@@ -4904,6 +4904,7 @@ function renderLanded(){
     var del=lndEl('button','act','Delete'); del.onclick=function(){ if(confirm('Delete '+(sh.name||'this shipment')+'? This removes it from the records'+(lndPit()?'.':' for the whole team.'))){ var lst=lndList(), ix=lst.indexOf(sh); if(ix!==-1) lst.splice(ix,1); LND.cur=null; saveLocal(); pushRemote(true); render(); } }; tools.appendChild(del);
   }
   head.appendChild(tools); w.appendChild(head);
+  if(lndPit()) w.appendChild(pitFinPills());
   w.appendChild(lndEl('div','fin-upd', sh && sh.shipped ? 'Shipped '+lndDay(sh.shipped)+' · saved as a record and locked. Hit Reopen to edit if something needs changing.' : 'Shared with the team · everything is shown in AUD · type in the white boxes, the rest works itself out'));
   if(!sh){ var em=lndEl('div','fin-card'); em.appendChild(lndEl('div','fin-gst-msg','No shipments yet. Hit New shipment to add the first one.')); w.appendChild(em); if(lndPit()) lndPitWords(w); sheet.appendChild(w); return; }
 
@@ -5501,6 +5502,104 @@ function renderInventory(){
   w.appendChild(lndEl('div','trk-note','Existing units is what the client has after anything taken by us. Quantities come from the Finance tab; to change a number, edit the shipment there.'));
   sheet.appendChild(w); window.scrollTo(0,y);
 }
+/* ═══ Logistics Pit Finance: income, expenses and cash position, read live from the Logistics Pit Google Sheet
+   (the one the finance chat updates), the same way GMC Finance reads its sheet. Owner only. The landed costs
+   sheet sits beside it under the same tab. ═══ */
+var PITFIN = { data:null, at:0, loading:false, error:null, fy:null, view:'money' };
+function pitFinLoad(force){
+  if(PITFIN.loading) return;
+  if(!force && PITFIN.data && Date.now()-PITFIN.at < 5*60*1000) return;
+  if(!fbUser){ PITFIN.error='Sign in to see finance.'; render(); return; }
+  PITFIN.loading=true; PITFIN.error=null; render();
+  fbUser.getIdToken().then(function(t){
+    return fetch('/api/pit/finance'+(PITFIN.fy?'?fy='+PITFIN.fy:''), { headers:{ Authorization:'Bearer '+t } });
+  }).then(function(r){ return r.json().then(function(d){ if(!r.ok||!d.ok) throw new Error(d.error||('HTTP '+r.status)); return d; }); })
+  .then(function(d){ PITFIN.data=d; PITFIN.at=Date.now(); PITFIN.loading=false; render(); })
+  .catch(function(e){ PITFIN.loading=false; PITFIN.error=e.message||String(e); render(); });
+}
+function pitFinPills(){
+  var wrap=lndEl('div','lnd-pills'); wrap.style.margin='0 0 12px';
+  [['money','Income and expenses'],['landed','Landed costs']].forEach(function(v){
+    var bt=lndEl('button','lnd-pill'+(PITFIN.view===v[0]?' on':''),v[1]);
+    bt.onclick=function(){ if(PITFIN.view===v[0]) return; PITFIN.view=v[0]; render(); window.scrollTo(0,0); };
+    wrap.appendChild(bt);
+  });
+  return wrap;
+}
+function renderPitFinance(){
+  sheet.innerHTML='';
+  var w=lndEl('div','fin'), d=PITFIN.data;
+  var head=lndEl('div','fin-head'); head.appendChild(lndEl('h2',null,'Finance'+(d?' · '+d.fy.label:'')));
+  var tools=lndEl('div','fin-tools');
+  if(d){
+    var fyb=lndEl('button','act','‹ FY'+(d.fy.year-1)+'-'+String(d.fy.year).slice(2)); fyb.onclick=function(){ PITFIN.fy=d.fy.year-1; PITFIN.data=null; pitFinLoad(true); };
+    var fyn=lndEl('button','act','FY'+(d.fy.year+1)+'-'+String(d.fy.year+2).slice(2)+' ›'); fyn.onclick=function(){ PITFIN.fy=d.fy.year+1; PITFIN.data=null; pitFinLoad(true); };
+    tools.appendChild(fyb); tools.appendChild(fyn);
+    var op=lndEl('a','act','Open sheet'); op.href=d.sheet.url; op.target='_blank'; op.rel='noopener'; tools.appendChild(op);
+  }
+  var rf=lndEl('button','act',PITFIN.loading?'Loading…':'Refresh'); rf.disabled=PITFIN.loading; rf.onclick=function(){ pitFinLoad(true); }; tools.appendChild(rf);
+  head.appendChild(tools); w.appendChild(head);
+  w.appendChild(pitFinPills());
+  if(d) w.appendChild(lndEl('div','fin-upd','Private to you · cash basis, no GST · from the Logistics Pit sheet · updated '+new Date(PITFIN.at).toLocaleTimeString('en-AU',{hour:'2-digit',minute:'2-digit'})));
+  if(PITFIN.error) w.appendChild(lndEl('div','fin-warn',PITFIN.error));
+  if(d && !d.sheet.ok){
+    var wn=lndEl('div','fin-warn'); wn.appendChild(document.createTextNode('Sheet not loaded: '+(d.sheet.error||'unknown')+'. '));
+    if(d.sheet.saEmail){ wn.appendChild(document.createTextNode('Share the Logistics Pit sheet (Viewer) with: ')); wn.appendChild(lndEl('code',null,d.sheet.saEmail)); }
+    w.appendChild(wn);
+  }
+  if(!d){
+    if(!PITFIN.loading && !PITFIN.error) w.appendChild(lndEl('p','fin-upd','Loading finance…'));
+    sheet.appendChild(w); if(!PITFIN.loading && !PITFIN.error) pitFinLoad(false); return;
+  }
+  var t=d.totals;
+  function money(x){ return finMoney(x,2); }
+  function day(iso){ return iso?new Date(iso+'T00:00:00').toLocaleDateString('en-AU',{day:'numeric',month:'short',year:'numeric'}):''; }
+  function tile(label, val, sub, cls){ var c=lndEl('div','fin-tile'+(cls?' '+cls:'')); c.appendChild(lndEl('div','fin-tl',label)); c.appendChild(lndEl('div','fin-tv',val)); if(sub) c.appendChild(lndEl('div','fin-ts',sub)); return c; }
+  var tiles=lndEl('div','fin-tiles');
+  tiles.appendChild(tile('Money in', money(t.moneyIn), t.orders+' order'+(t.orders===1?'':'s')+' this financial year'));
+  tiles.appendChild(tile('Product sales', money(t.sales), null, 'clips'));
+  tiles.appendChild(tile('Shipping charged', money(t.shipping), 'paid by customers', 'blanks'));
+  tiles.appendChild(tile('Money out', money(t.moneyOut), 'everything paid this financial year', 'exp'));
+  tiles.appendChild(tile('Net for the year', money(t.net), 'money in less money out', t.net>=0?'pos':'neg'));
+  tiles.appendChild(tile('Running position', money(t.position), t.before?money(t.before)+' carried in from before '+d.fy.label:'since the start', t.position>=0?'pos':'neg'));
+  w.appendChild(tiles);
+
+  /* by month: the GMC column chart, with Logistics Pit labels while it draws */
+  var c2=lndEl('div','fin-card'); c2.appendChild(lndEl('div','fin-ch','By month'));
+  var keep=FIN_LAB; FIN_LAB={ service:'Product sales', blanks:'Shipping charged', clips:'', expenses:'Money out' };
+  try{ c2.appendChild(finColumns(d.months.map(function(m){ return { label:m.label, service:m.sales, blanks:m.shipping, clips:0, expenses:m.out }; }))); } finally { FIN_LAB=keep; }
+  var lg=lndEl('div','fin-legend fin-legend-row');
+  [['service','Product sales'],['blanks','Shipping charged'],['expenses','Money out']].forEach(function(k){ var li=lndEl('div'); var sw=lndEl('span','fin-sw'); sw.style.background=FIN_COL[k[0]]; li.appendChild(sw); li.appendChild(document.createTextNode(k[1])); lg.appendChild(li); });
+  c2.appendChild(lg); w.appendChild(c2);
+
+  function table(title, heads, rows, empty, foot){
+    var card=lndEl('div','fin-card'); card.appendChild(lndEl('div','fin-ch',title));
+    if(!rows.length){ card.appendChild(lndEl('p','fin-upd',empty)); return card; }
+    var tb=lndEl('table','fin-table'); tb.innerHTML='<thead><tr>'+heads.map(function(h){ return '<th>'+h+'</th>'; }).join('')+'</tr></thead>';
+    var body=lndEl('tbody');
+    rows.forEach(function(r){ var tr=lndEl('tr'); r.forEach(function(v,i){ var c=lndEl(i?'td':'th',null,v); if(typeof v==='string' && v.length>40) c.style.whiteSpace='normal'; tr.appendChild(c); }); body.appendChild(tr); });
+    tb.appendChild(body);
+    if(foot){ var tf=lndEl('tfoot'), fr=lndEl('tr'); foot.forEach(function(v,i){ fr.appendChild(lndEl(i?'td':'th',null,v)); }); tf.appendChild(fr); tb.appendChild(tf); }
+    card.appendChild(tb); return card;
+  }
+  w.appendChild(table('Month by month', ['Month','Product sales','Shipping charged','Money in','Money out','Net'],
+    d.months.filter(function(m){ return m.sales||m.shipping||m.out; }).map(function(m){ return [m.label, money(m.sales), money(m.shipping), money(m.sales+m.shipping), money(m.out), money(m.sales+m.shipping-m.out)]; }),
+    'Nothing in or out this financial year yet.', ['Total', money(t.sales), money(t.shipping), money(t.moneyIn), money(t.moneyOut), money(t.net)]));
+  w.appendChild(table('Where the money goes', ['Category','Paid','Share'],
+    d.cats.map(function(c){ return [c.name, money(c.total), t.moneyOut>0?Math.round(100*c.total/t.moneyOut)+'%':'']; }),
+    'No expenses this financial year yet.', ['Total', money(t.moneyOut), '']));
+  w.appendChild(table('Sales', ['Date','Order','Customer','Items','Product sales','Shipping','Total paid'],
+    d.sales.map(function(s){ return [day(s.date), s.order, s.customer, s.items, money(s.product), money(s.shipping), money(s.total)]; }),
+    'No sales this financial year yet.', ['Total','','','', money(t.sales), money(t.shipping), money(t.moneyIn)]));
+  var ex=d.expenses.filter(function(e){ return !e.before; }), bf=d.expenses.filter(function(e){ return e.before; });
+  w.appendChild(table('Expenses', ['Date paid','Supplier','Description','Category','Amount','Notes'],
+    ex.map(function(e){ return [day(e.date), e.supplier||'—', e.description, e.category, e.amount?money(e.amount):'—', e.notes||'']; }),
+    'No expenses this financial year yet.', ['Total','','','', money(t.moneyOut), '']));
+  if(bf.length){ var bt=0; bf.forEach(function(e){ bt+=e.amount; });
+    w.appendChild(table('Paid before '+d.fy.label+' (carried into the running position)', ['Date paid','Supplier','Description','Category','Amount','Notes'],
+      bf.map(function(e){ return [day(e.date), e.supplier||'—', e.description, e.category, e.amount?money(e.amount):'—', e.notes||'']; }), '', ['Total','','','', money(bt), ''])); }
+  sheet.appendChild(w);
+}
 function renderFinance(){
   sheet.innerHTML='';
   var w=document.createElement('div'); w.className='fin';
@@ -5885,7 +5984,7 @@ function render(){
   if(S.page==='ideas'){ document.getElementById('headcount').textContent=''; renderIdeas(); return; }
   if(S.page==='audit'){ document.getElementById('headcount').textContent=''; renderAudit(); return; }
   if(S.page==='finance'){ document.getElementById('headcount').textContent=''; renderFinance(); return; }
-  if(S.page==='landed'){ document.getElementById('headcount').textContent=''; renderLanded(); return; }
+  if(S.page==='landed'){ document.getElementById('headcount').textContent=''; if(hub==='pit' && PITFIN.view!=='landed') renderPitFinance(); else renderLanded(); return; }
   if(S.page==='tracking'){ document.getElementById('headcount').textContent=''; renderTracking(); return; }
   if(S.page==='inventory'){ document.getElementById('headcount').textContent=''; renderInventory(); return; }
   if(S.page==='signals'){ document.getElementById('headcount').textContent=''; renderSignals(); return; }
