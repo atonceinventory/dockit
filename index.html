@@ -763,18 +763,47 @@ select.lnd-in{height:32px;padding:3px 6px;line-height:1.3;-webkit-appearance:men
 .lnd-tally li.gap{border-bottom:0;padding:4px 0}
 .inv-pill{display:inline-block;font-size:11px;font-weight:800;padding:3px 10px;border-radius:999px;background:#ffe9a8;color:#5a4300;white-space:nowrap}
 .inv-pill.done{background:#cfeeda;color:#14562b}
-.sg-table th,.sg-table td{text-align:center;vertical-align:top}
-.sg-table thead th{vertical-align:bottom}
-.sg-table .lnd-in{text-align:center;font-weight:700}
-.sg-table .lnd-in.txt{text-align:left;text-transform:uppercase}
-.lnd .sg-table td:nth-child(1) .lnd-in.txt{min-width:170px}
-.lnd .sg-table td:nth-child(2) .lnd-in.txt{font-weight:400;min-width:215px}
-.sg-sz{display:flex;align-items:center;gap:2px}
-.sg-sz .lnd-in{font-weight:800;text-transform:uppercase}
+.sg-wrap{display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap}
+.sg .sg-left{flex:1 1 560px;overflow-x:auto;margin-top:10px}
+.sg .sg-right{flex:1 1 380px;max-width:620px;margin-top:10px;overflow:hidden}
+.sg-samp{font-size:12px;font-weight:700;display:inline-flex;align-items:center;gap:6px}
+.sg-sheet{border-collapse:collapse;width:100%;font-family:Arial,Helvetica,sans-serif;font-size:13px}
+.sg-sheet th,.sg-sheet td{border:1px solid #d9d9d9;padding:0;height:34px;text-align:center;white-space:nowrap}
+.sg-sheet thead th{background:#1a1a2e;color:#fff;font-weight:700;position:relative;min-width:74px}
+.sg-sheet thead th.sg-h0{text-align:left;padding:0 10px;min-width:345px}
+.sg-sheet thead th.sel{box-shadow:inset 0 -4px 0 #e0202a}
+.sg-sheet tbody tr:nth-child(odd) td{background:#d9d9d9}
+.sg-sheet tbody tr:nth-child(even) td{background:#fff}
+.sg-sheet tbody td.samp{background:#ffff00!important}
+.sg-sheet tbody td.sel{box-shadow:inset 2px 0 0 #e0202a,inset -2px 0 0 #e0202a}
+.sg-sheet tbody tr.hot td{background:#ffd9db}
+.sg-sheet tbody tr.hot td.sg-lab{box-shadow:inset 5px 0 0 #e0202a}
+.sg-sheet .sg-in{font:inherit;width:100%;height:34px;border:0;background:transparent;color:#14141f;text-align:center;padding:0 6px;box-sizing:border-box;border-radius:0;text-transform:uppercase}
+.sg-sheet .sg-in:focus{outline:2px solid #245edb;outline-offset:-2px;background:#fff}
+.sg-sheet thead .sg-in{color:#fff;font-weight:700;cursor:pointer}
+.sg-sheet thead .sg-in:focus{color:#14141f}
+.sg-sheet .sg-lab .sg-in{text-align:left;font-weight:700;padding:0 10px}
+.sg-sheet th.sg-end,.sg-sheet td.sg-end{border:0;background:none!important;width:26px;min-width:26px;box-shadow:none!important}
+.sg-sheet tfoot td{border:0;height:30px}
+.sg-sheet tfoot td.sg-tag{background:#f2f2f2;font-weight:700;font-size:10px;line-height:1.15;white-space:normal;border:1px solid #d9d9d9}
 .sg-x{border:0;background:none;color:#8a8fa8;font-size:16px;line-height:1;cursor:pointer;padding:4px 5px}
-.sg-x:hover{color:#a32222}
-.sg-jump{font-family:var(--mono);font-size:10px;color:var(--fg-mut);margin-top:2px;letter-spacing:.03em}
-.sg-sample{margin-top:12px;font-size:13px;font-weight:700;display:flex;align-items:center;gap:8px}
+.sg-x:hover{color:#e0202a}
+.sg-sheet thead .sg-x{position:absolute;top:0;right:0;color:#9a9ab5;font-size:13px;padding:1px 4px;opacity:0}
+.sg-sheet thead th:hover .sg-x{opacity:1}
+.sg-cm{font-family:Calibri,Arial,sans-serif;font-weight:800;font-size:28px;text-align:center;margin:10px 0 4px;color:#14141f}
+.sg-teehead{font-family:Arial,Helvetica,sans-serif;font-weight:800;font-size:15px;color:#14264a;text-align:center}
+.sg-tee{display:block;width:100%;height:auto}
+.sg-line{cursor:pointer;transition:opacity .15s}
+.sg-line .ln{stroke:#e0202a;stroke-width:1.6;stroke-linecap:round}
+.sg-line .glow{stroke:#ffe600;stroke-width:0;stroke-linecap:round;opacity:.9}
+.sg-line .hit{stroke:transparent;stroke-width:22;stroke-linecap:round}
+.sg-line .bd{fill:#fff;stroke:#e0202a;stroke-width:1.5}
+.sg-line .bt{font:700 13px Arial,Helvetica,sans-serif;fill:#14141f}
+.sg-line.hot .ln{stroke-width:4}
+.sg-line.hot .glow{stroke-width:11}
+.sg-line.hot .bd{fill:#ffff00;stroke-width:2.5}
+.sg-line.dim{opacity:.28}
+@media(max-width:640px){.sg-sheet thead th.sg-h0{min-width:300px}.sg-sheet thead th{min-width:58px}}
 .inv-grp th{background:rgba(20,38,74,.09);font-weight:800;text-align:left;padding:7px 10px}
 .inv-table td.num{text-align:right;padding:8px 10px;white-space:nowrap}.inv-table td.big{font-weight:800;font-size:14px}
 .inv-table tbody th{text-align:left;font-weight:600;white-space:normal;padding:8px 10px}
@@ -5416,10 +5445,20 @@ function renderTracking(){
   window.scrollTo(0,y);
   if(keep){ var el=sheet.querySelector('[data-k="'+keep+'"]'); if(el) el.focus(); }
 }
-/* ═══ Size guide (Charlie's Blanks): the tee block as a table to play with. Every number, size and measurement can be
-   changed, sizes and measurements added or removed, and it saves with the shared document (S.sizeGuide) so the team
-   sees the same one. Nothing here touches the Logistics Pit size charts, which live in the PIT Store. ═══ */
-var SG = { resetArm:false };
+/* ═══ Size guide (Charlie's Blanks): the tee block laid out like Griff's spreadsheet (navy header, striped rows, the
+   sample size in yellow, ALL IN CM) beside his tee drawing with the red guide lines. Every number, size and
+   measurement can be changed, and it saves with the shared document (S.sizeGuide). Pointing at a row lights up its
+   line on the tee, pointing at a line lights up its row, and the tee shows the numbers for the picked size.
+   Nothing here touches the Logistics Pit size charts, which live in the PIT Store. ═══ */
+var SG = { resetArm:false, sel:null, hot:null };
+var SG_LINES = [
+  { k:'front',    re:/front|body\s*length|^length/i, x1:252, y1:175, x2:257, y2:665, bx:256, by:520 },
+  { k:'neck',     re:/neck|collar/i,                 x1:253, y1:174, x2:344, y2:173, bx:383, by:166 },
+  { k:'chest',    re:/chest|pit\s*to\s*pit/i,        x1:127, y1:377, x2:471, y2:377, bx:372, by:377 },
+  { k:'shoulder', re:/shoulder\s*width|^shoulder/i,  x1:141, y1:209, x2:455, y2:206, bx:196, by:226 },
+  { k:'slopen',   re:/sleeve\s*open|cuff/i,          x1:591, y1:274, x2:558, y2:387, bx:540, by:322 },
+  { k:'sllen',    re:/sleeve\s*len/i,                x1:8,   y1:273, x2:141, y2:208, bx:52,  by:222 }
+];
 function sgDefault(){
   function r(label, detail, vals){ return { id:uid(), label:label, detail:detail, values:vals }; }
   return { sizes:['S','M','L','XL','XXL'], sample:'S', rows:[
@@ -5433,14 +5472,25 @@ function sgDefault(){
 }
 function sgGet(){ if(!S.sizeGuide || !Array.isArray(S.sizeGuide.rows) || !Array.isArray(S.sizeGuide.sizes)) S.sizeGuide=sgDefault(); return S.sizeGuide; }
 function sgFmt(n){ return (n===''||n==null) ? '' : String(Math.round(n*100)/100); }
+function sgLineOf(r){ var l=String(r.label||''); for(var i=0;i<SG_LINES.length;i++){ if(SG_LINES[i].re.test(l)) return SG_LINES[i].k; } return null; }
+function sgSvg(tag, at){ var e=document.createElementNS('http://www.w3.org/2000/svg', tag); for(var k in at) e.setAttribute(k, at[k]); return e; }
 function renderSizeGuide(){
   var g=sgGet(), ae=document.activeElement, fk=ae && ae.dataset ? ae.dataset.k : null, y=window.scrollY;
   sheet.innerHTML='';
   function redraw(){ renderSizeGuide(); }
   function save(){ SG.resetArm=false; lndSave(); }
-  var w=lndEl('div','fin lnd');
+  var selI=g.sizes.indexOf(SG.sel); if(selI===-1){ selI=Math.max(0, g.sizes.indexOf(g.sample)); SG.sel=g.sizes[selI]; }
+  var lineRow={}, rowEls={}, lineEls={};
+  g.rows.forEach(function(r){ var k=sgLineOf(r); if(k && !lineRow[k]) lineRow[k]=r; });
+
+  var w=lndEl('div','fin lnd sg');
   var head=lndEl('div','fin-head'); head.appendChild(lndEl('h2',null,'Size guide'));
-  var tools=lndEl('span'); tools.style.cssText='display:inline-flex;gap:8px;flex-wrap:wrap';
+  var tools=lndEl('span'); tools.style.cssText='display:inline-flex;gap:8px;flex-wrap:wrap;align-items:center';
+  var sl=lndEl('label','sg-samp','Sample size ');
+  var sel=lndEl('select','lnd-in'); sel.dataset.k='sg-sample'; sel.style.cssText='width:auto;min-width:70px;text-align:left';
+  g.sizes.forEach(function(sz){ if(!sz) return; var o=lndEl('option',null,sz); o.value=sz; if(sz===g.sample) o.selected=true; sel.appendChild(o); });
+  sel.onchange=function(){ g.sample=sel.value; save(); setTimeout(redraw,0); };
+  sl.appendChild(sel); tools.appendChild(sl);
   var aS=lndEl('button','act','+ Size');
   aS.onclick=function(){
     var n=g.sizes.length;
@@ -5460,58 +5510,97 @@ function renderSizeGuide(){
   };
   tools.appendChild(aM);
   var rs=lndEl('button','act', SG.resetArm ? 'Click again to reset' : 'Reset to original');
-  rs.onclick=function(){ if(!SG.resetArm){ SG.resetArm=true; redraw(); return; } S.sizeGuide=sgDefault(); save(); redraw(); };
+  rs.onclick=function(){ if(!SG.resetArm){ SG.resetArm=true; redraw(); return; } S.sizeGuide=sgDefault(); SG.sel=null; save(); redraw(); };
   tools.appendChild(rs);
   head.appendChild(tools); w.appendChild(head);
-  w.appendChild(lndEl('div','fin-upd','Shared with the team · tee block, garment measured flat, all in cm · change anything and it saves · the small figure under each number is the jump from the size before'));
+  w.appendChild(lndEl('div','fin-upd','Shared with the team · change anything and it saves · point at a row or a line on the tee to match them up · click a size to put its numbers on the tee'));
 
-  var card=lndEl('div','fin-card');
-  var t=lndEl('table','fin-table lnd-table sg-table');
+  /* light up one measurement: its row in the table and its line on the tee */
+  function hot(k){
+    SG.hot=k||null;
+    Object.keys(rowEls).forEach(function(id){ rowEls[id].tr.classList.toggle('hot', !!k && rowEls[id].k===k); });
+    Object.keys(lineEls).forEach(function(q){ lineEls[q].classList.toggle('hot', q===k); lineEls[q].classList.toggle('dim', !!k && q!==k); });
+  }
+
+  var wrap=lndEl('div','sg-wrap');
+  var card=lndEl('div','fin-card sg-left');
+  var t=lndEl('table','sg-sheet');
   var thead=lndEl('thead'), hr=lndEl('tr');
-  hr.appendChild(lndEl('th',null,'Measurement')); hr.appendChild(lndEl('th',null,'Detail'));
+  hr.appendChild(lndEl('th','sg-h0','SIZE'));
   g.sizes.forEach(function(sz, i){
-    var th=lndEl('th'), box=lndEl('span','sg-sz');
-    var si=lndEl('input','lnd-in'); si.dataset.k='sg-s-'+i; si.autocomplete='off'; si.value=sz||''; si.title='Size name';
-    si.onchange=function(){ var was=g.sizes[i]; g.sizes[i]=si.value.trim().toUpperCase(); if(g.sample===was) g.sample=g.sizes[i]; save(); setTimeout(redraw,0); };
-    box.appendChild(si);
+    var th=lndEl('th', i===selI ? 'sel' : null);
+    var si=lndEl('input','sg-in'); si.dataset.k='sg-s-'+i; si.autocomplete='off'; si.value=sz||''; si.title='Click to put this size on the tee. Type to rename it.';
+    si.onfocus=function(){ if(SG.sel!==g.sizes[i]){ SG.sel=g.sizes[i]; setTimeout(redraw,0); } };
+    si.onchange=function(){ var was=g.sizes[i]; g.sizes[i]=si.value.trim().toUpperCase(); if(g.sample===was) g.sample=g.sizes[i]; SG.sel=g.sizes[i]; save(); setTimeout(redraw,0); };
+    th.appendChild(si);
     if(g.sizes.length>1){
       var x=lndEl('button','sg-x','×'); x.title='Remove this size'; x.tabIndex=-1;
-      x.onclick=function(){ var was=g.sizes[i]; g.sizes.splice(i,1); g.rows.forEach(function(r){ r.values.splice(i,1); }); if(g.sample===was) g.sample=g.sizes[0]||''; save(); redraw(); };
-      box.appendChild(x);
+      x.onclick=function(){ var was=g.sizes[i]; g.sizes.splice(i,1); g.rows.forEach(function(r){ r.values.splice(i,1); }); if(g.sample===was) g.sample=g.sizes[0]||''; SG.sel=null; save(); redraw(); };
+      th.appendChild(x);
     }
-    th.appendChild(box);
-    th.appendChild(lndEl('div','sg-jump',(sz && sz===g.sample)?'SAMPLE':'\u00a0'));
     hr.appendChild(th);
   });
-  hr.appendChild(lndEl('th'));
+  hr.appendChild(lndEl('th','sg-end'));
   thead.appendChild(hr); t.appendChild(thead);
   var tb=lndEl('tbody');
   g.rows.forEach(function(r, ri){
-    var tr=lndEl('tr');
-    var td1=lndEl('td'), li=lndEl('input','lnd-in txt'); li.dataset.k='sg-l-'+r.id; li.autocomplete='off'; li.value=r.label||''; li.placeholder='Measurement';
-    li.onchange=function(){ r.label=li.value.trim().toUpperCase(); save(); }; td1.appendChild(li); tr.appendChild(td1);
-    var td2=lndEl('td'), di=lndEl('input','lnd-in txt'); di.dataset.k='sg-d-'+r.id; di.autocomplete='off'; di.value=r.detail||''; di.placeholder='Where it is measured'; di.style.textAlign='left';
-    di.onchange=function(){ r.detail=di.value.trim().toUpperCase(); save(); }; td2.appendChild(di); tr.appendChild(td2);
+    var tr=lndEl('tr'), k=sgLineOf(r); if(lineRow[k]!==r) k=null;
+    rowEls[r.id]={ tr:tr, k:k };
+    tr.onmouseenter=function(){ hot(k); }; tr.onmouseleave=function(){ hot(null); };
+    tr.addEventListener('focusin', function(){ hot(k); });
+    var td1=lndEl('td','sg-lab'), li=lndEl('input','sg-in'); li.dataset.k='sg-l-'+r.id; li.autocomplete='off';
+    li.value=(r.label||'')+(r.detail?' ('+r.detail+')':''); li.placeholder='MEASUREMENT (WHERE IT IS MEASURED)';
+    li.onchange=function(){
+      var v=li.value.trim().toUpperCase(), m=v.match(/^(.*?)\s*[\(\[]([^\)\]]*)[\)\]]?\s*$/);
+      if(m && m[1]){ r.label=m[1].trim(); r.detail=m[2].trim(); } else { r.label=v; r.detail=''; }
+      save(); setTimeout(redraw,0);
+    };
+    td1.appendChild(li); tr.appendChild(td1);
     g.sizes.forEach(function(sz, i){
-      var td=lndEl('td'), vi=lndEl('input','lnd-in'); vi.dataset.k='sg-v-'+r.id+'-'+i; vi.autocomplete='off'; vi.inputMode='decimal'; vi.value=sgFmt(r.values[i]);
+      var td=lndEl('td', (sz && sz===g.sample ? 'samp ' : '')+(i===selI ? 'sel' : ''));
+      var vi=lndEl('input','sg-in'); vi.dataset.k='sg-v-'+r.id+'-'+i; vi.autocomplete='off'; vi.inputMode='decimal'; vi.value=sgFmt(r.values[i]);
+      var a=r.values[i], b=r.values[i-1]; if(i>0 && typeof a==='number' && typeof b==='number'){ var d=Math.round((a-b)*100)/100; vi.title=(d>0?'+':'')+d+' on '+(g.sizes[i-1]||'the size before'); }
+      vi.onfocus=function(){ if(SG.sel!==g.sizes[i]){ SG.sel=g.sizes[i]; setTimeout(redraw,0); } };
       vi.onchange=function(){ r.values[i] = vi.value.trim()==='' ? '' : lndNum(vi.value); save(); setTimeout(redraw,0); };
-      td.appendChild(vi);
-      var a=r.values[i], b=r.values[i-1], d=(i>0 && typeof a==='number' && typeof b==='number') ? Math.round((a-b)*100)/100 : null;
-      td.appendChild(lndEl('div','sg-jump', d===null ? ' ' : (d>0?'+':'')+d));
-      tr.appendChild(td);
+      td.appendChild(vi); tr.appendChild(td);
     });
-    var tdx=lndEl('td'), rx=lndEl('button','sg-x','×'); rx.title='Remove this measurement'; rx.tabIndex=-1;
+    var tdx=lndEl('td','sg-end'), rx=lndEl('button','sg-x','×'); rx.title='Remove this measurement'; rx.tabIndex=-1;
     rx.onclick=function(){ g.rows.splice(ri,1); save(); redraw(); }; tdx.appendChild(rx); tr.appendChild(tdx);
     tb.appendChild(tr);
   });
-  t.appendChild(tb); card.appendChild(t);
+  t.appendChild(tb);
+  var tf=lndEl('tfoot'), fr=lndEl('tr'); fr.appendChild(lndEl('td'));
+  g.sizes.forEach(function(sz){ fr.appendChild(lndEl('td', sz && sz===g.sample ? 'sg-tag' : null, sz && sz===g.sample ? 'SAMPLE SIZE' : '')); });
+  fr.appendChild(lndEl('td','sg-end')); tf.appendChild(fr); t.appendChild(tf);
+  card.appendChild(t);
+  card.appendChild(lndEl('div','sg-cm','ALL IN CM'));
+  wrap.appendChild(card);
 
-  var sm=lndEl('div','sg-sample'); sm.appendChild(document.createTextNode('Sample size '));
-  var sel=lndEl('select','lnd-in'); sel.dataset.k='sg-sample'; sel.style.cssText='width:auto;min-width:80px;text-align:left';
-  g.sizes.forEach(function(sz){ if(!sz) return; var o=lndEl('option',null,sz); o.value=sz; if(sz===g.sample) o.selected=true; sel.appendChild(o); });
-  sel.onchange=function(){ g.sample=sel.value; save(); redraw(); };
-  sm.appendChild(sel); card.appendChild(sm);
-  w.appendChild(card);
+  /* the tee: Griff's drawing, with each guide line live on top of it */
+  var tcard=lndEl('div','fin-card sg-right');
+  tcard.appendChild(lndEl('div','sg-teehead','SIZE '+(g.sizes[selI]||'')));
+  var svg=sgSvg('svg',{ viewBox:'0 140 596 540', 'class':'sg-tee', role:'img' });
+  svg.appendChild(sgSvg('image',{ href:'logos/cb-tee.png', x:0, y:0, width:596, height:842 }));
+  SG_LINES.forEach(function(L){
+    var r=lineRow[L.k]; if(!r) return;
+    var grp=sgSvg('g',{ 'class':'sg-line' });
+    grp.appendChild(sgSvg('line',{ x1:L.x1, y1:L.y1, x2:L.x2, y2:L.y2, 'class':'glow' }));
+    grp.appendChild(sgSvg('line',{ x1:L.x1, y1:L.y1, x2:L.x2, y2:L.y2, 'class':'ln' }));
+    grp.appendChild(sgSvg('line',{ x1:L.x1, y1:L.y1, x2:L.x2, y2:L.y2, 'class':'hit' }));
+    var v=sgFmt(r.values[selI]);
+    if(v!==''){
+      var tw=v.length*8.4+16;
+      grp.appendChild(sgSvg('rect',{ x:L.bx-tw/2, y:L.by-11, width:tw, height:22, rx:11, 'class':'bd' }));
+      var tx=sgSvg('text',{ x:L.bx, y:L.by+5, 'text-anchor':'middle', 'class':'bt' }); tx.textContent=v; grp.appendChild(tx);
+    }
+    var tip=sgSvg('title',{}); tip.textContent=(r.label||'')+(r.detail?' ('+r.detail+')':''); grp.appendChild(tip);
+    grp.onmouseenter=function(){ hot(L.k); }; grp.onmouseleave=function(){ hot(null); };
+    grp.onclick=function(){ var el=sheet.querySelector('[data-k="sg-v-'+r.id+'-'+selI+'"]'); if(el){ el.focus(); el.select(); } };
+    lineEls[L.k]=grp; svg.appendChild(grp);
+  });
+  tcard.appendChild(svg);
+  wrap.appendChild(tcard);
+  w.appendChild(wrap);
   sheet.appendChild(w);
   window.scrollTo(0,y);
   if(fk && fk.indexOf('sg-')===0){ var el=sheet.querySelector('[data-k="'+fk+'"]'); if(el){ el.focus(); if(el.select && el.tagName==='INPUT') el.select(); } }
