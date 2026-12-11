@@ -5518,12 +5518,14 @@ function pitFinLoad(force){
   .then(function(d){ PITFIN.data=d; PITFIN.at=Date.now(); PITFIN.loading=false; render(); })
   .catch(function(e){ PITFIN.loading=false; PITFIN.error=e.message||String(e); render(); });
 }
-/* stock on hand, straight from the Store products: unsold stock is an asset at what it cost, not a loss */
+/* stock on hand, straight from the Store products: unsold stock is an asset at what it cost, not a loss.
+   Only products that are live on the shop (Active) count; drafts and unreleased ranges are left out. */
 function pitFinStock(){
   if(!isOwner() || !fbConfigured()) return Promise.resolve(null);
   return fbDb.collection('pit_products').get().then(function(snap){
     var o={ units:0, cost:0, retail:0, noCost:0, rows:[] };
     snap.docs.forEach(function(d){ var pr=d.data(), u=0, c=0, r=0, nc=0, unit=0;
+      if(!pr.active) return;
       (pr.variants||[]).forEach(function(v){ var q=Math.max(0, v.stock||0); u+=q; c+=q*(v.costCents||0)/100; r+=q*(v.priceCents||0)/100; if(!(v.costCents>0)) nc+=q; else unit=v.costCents/100; });
       if(!u) return;
       o.units+=u; o.cost+=c; o.retail+=r; o.noCost+=nc; o.rows.push({ title:pr.title||pr.handle||'Product', units:u, unit:unit, cost:c, retail:r, noCost:nc });
@@ -5579,11 +5581,11 @@ function renderPitFinance(){
   tiles.appendChild(tile('Running position', money(t.position), t.before?money(t.before)+' carried in from before '+d.fy.label:'since the start', t.position>=0?'pos':'neg'));
   var st=PITFIN.stock;
   if(st && st.units>0){
-    tiles.appendChild(tile('Stock on hand', money(st.cost), st.units+' unsold units at cost'+(st.noCost?' \u00b7 '+st.noCost+' have no cost yet':''), 'blanks'));
+    tiles.appendChild(tile('Stock on hand', money(st.cost), st.units+' unsold units live on the shop, at cost'+(st.noCost?' \u00b7 '+st.noCost+' have no cost yet':''), 'blanks'));
     tiles.appendChild(tile('Position with stock', money(t.position+st.cost), 'running position plus stock at cost', (t.position+st.cost)>=0?'pos':'neg'));
   }
   w.appendChild(tiles);
-  if(st && st.noCost>0) w.appendChild(lndEl('div','fin-warn', st.noCost+' unit'+(st.noCost===1?'':'s')+' in stock have no cost per unit in the Store, so they count as $0.00 here. Add the cost on each product (Store, Products) and the stock value fills in.'));
+  if(st && st.noCost>0) w.appendChild(lndEl('div','fin-warn', st.noCost+' unit'+(st.noCost===1?'':'s')+' live on the shop have no cost per unit in the Store, so they count as $0.00 here. Add the cost on each product (Store, Products) and the stock value fills in.'));
 
   /* by month: the GMC column chart, with Logistics Pit labels while it draws */
   var c2=lndEl('div','fin-card'); c2.appendChild(lndEl('div','fin-ch','By month'));
@@ -5612,7 +5614,7 @@ function renderPitFinance(){
   w.appendChild(table('Sales', ['Date','Order','Customer','Items','Product sales','Shipping','Total paid'],
     d.sales.map(function(s){ return [day(s.date), s.order, s.customer, s.items, money(s.product), money(s.shipping), money(s.total)]; }),
     'No sales this financial year yet.', ['Total','','','', money(t.sales), money(t.shipping), money(t.moneyIn)]));
-  if(st && st.units>0) w.appendChild(table('Stock on hand', ['Product','Units','Cost per unit','Value at cost','Value at retail'],
+  if(st && st.units>0) w.appendChild(table('Stock on hand (live on the shop)', ['Product','Units','Cost per unit','Value at cost','Value at retail'],
     st.rows.map(function(r){ return [r.title, String(r.units), r.unit?money(r.unit):'not set', r.noCost?(r.cost?money(r.cost)+' (part)':'\u2014'):money(r.cost), money(r.retail)]; }),
     '', ['Total', String(st.units), '', money(st.cost), money(st.retail)]));
   var ex=d.expenses.filter(function(e){ return !e.before; }), bf=d.expenses.filter(function(e){ return e.before; });
