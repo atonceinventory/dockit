@@ -2260,7 +2260,7 @@ function sharedPayload(){
   };
 }
 function privatePayload(){
-  return { tasks: S.tasks.filter(function(t){ return PRIVATE_LANES.indexOf(t.lane)!==-1; }) };
+  return { tasks: S.tasks.filter(function(t){ return PRIVATE_LANES.indexOf(t.lane)!==-1; }), landedPit: S.landedPit || [] };
 }
 
 /* replace only the lanes owned by a given document, keep the rest */
@@ -2293,6 +2293,9 @@ function applyRemoteScope(data, laneKeys){
   }
   if(laneKeys.indexOf('gmc')!==-1 && Array.isArray(data.landed)){
     S.landed = data.landed;
+  }
+  if(laneKeys.indexOf('pit')!==-1 && Array.isArray(data.landedPit)){
+    S.landedPit = data.landedPit;
   }
   if(laneKeys.indexOf('gmc')!==-1 && Array.isArray(data.tracking)){
     S.tracking = data.tracking;
@@ -2466,6 +2469,7 @@ if(!S.hitList) S.hitList=[];              // saved job leads to contact (shared)
 if(!S.contacts) S.contacts=[];            // existing client contacts (shared)
 if(!S.bin) S.bin=[];                      // bin: things parked to throw out (shared)
 if(!S.landed) S.landed=[];                // landed-cost shipments (shared, Finance)
+if(!S.landedPit) S.landedPit=[];          // Logistics Pit landed-cost shipments (private, owner only)
 if(!S.tracking) S.tracking=[];            // parcels being tracked (shared, Charlie's Blanks Tracking tab)
 if(!S.alertsSeen) S.alertsSeen={};        // job id -> true (NEW badges, local)
 if(!S.alertsDismissed) S.alertsDismissed={};// job id -> true (dismissed, SHARED)
@@ -4664,9 +4668,28 @@ function lndNum(v){ var n=parseFloat(String(v==null?'':v).replace(/[^0-9.\-]/g,'
 function lndKey(s){ return String(s||'').trim().toLowerCase(); }
 function lndEl(tag, cls, txt){ var e=document.createElement(tag); if(cls) e.className=cls; if(txt!==undefined && txt!==null) e.textContent=txt; return e; }
 function lndSave(){ saveLocal(); pushRemote(); }
-function lndSorted(){ return (S.landed||[]).slice().sort(function(a,b){ return String(a.date||'').localeCompare(String(b.date||'')) || ((a.at||0)-(b.at||0)); }); }
+/* Logistics Pit has the same sheet on its own private list (S.landedPit, owner-only document); everything else uses the shared one */
+function lndPit(){ return hub==='pit'; }
+function lndList(){ if(lndPit()){ if(!S.landedPit) S.landedPit=[]; return S.landedPit; } if(!S.landed) S.landed=[]; return S.landed; }
+/* same sheet, Logistics Pit wording: no clients or team, PIT in place of GMC */
+var LND_PIT_EXACT={ 'Client':'Channel', 'My price to client':'My price', 'Client sells for':'Store sells for', 'Client margin':'Store margin', 'To invoice':'Sales value', 'Total invoiced':'Total sales value', 'Invoiced':'Sales value',
+  'GMC is wearing':'PIT is wearing', 'Costs GMC is wearing':'Costs PIT is wearing', 'Total GMC margin':'Total PIT margin', 'Total worn by GMC':'Total worn by PIT', 'Total invoiced to clients':'Total sales value',
+  'What each client owes':'Totals by channel', 'what clients pay, freight included':'units at my price', '(no client)':'(no channel)', '(no client) total':'(no channel) total' };
+var LND_PIT_PART=[ ['Shared with the team \u00b7 ','Private to you \u00b7 '], ['(no client)','(no channel)'], ['My price is what the client pays per item, freight included.','My price is what each item sells for, freight included.'], ['Type what the client sells it for to see their margin.','For wholesale, type what the store sells it for to see their margin.'],
+  ['covered by what clients are invoiced','covered by what it sells for'], ['Clients\u2019 retail value','Stores\u2019 retail value'], ['Clients\u2019 margin at retail','Stores\u2019 margin at retail'], ['% of the invoice)','% of sales)'], ['% of what is invoiced','% of sales'], ['% of everything invoiced','% of all sales'] ];
+function lndPitWords(root){
+  var tw=document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null), n;
+  while((n=tw.nextNode())){ var t=n.nodeValue, x=LND_PIT_EXACT[t]; if(x){ n.nodeValue=x; continue; }
+    if(/^GMC margin/.test(t)) t='PIT margin'+t.slice(10);
+    if(/ invoice$/.test(t)) t=t.slice(0,-8)+' sales';
+    LND_PIT_PART.forEach(function(pr){ if(t.indexOf(pr[0])!==-1) t=t.split(pr[0]).join(pr[1]); });
+    if(t!==n.nodeValue) n.nodeValue=t; }
+  Array.prototype.forEach.call(root.querySelectorAll('input[placeholder="Client"]'), function(i){ i.placeholder='Website or store'; });
+}
+function lndSorted(){ return lndList().slice().sort(function(a,b){ return String(a.date||'').localeCompare(String(b.date||'')) || ((a.at||0)-(b.at||0)); }); }
 function lndSeed(){
   /* v2: CB01 as packed by the factory (packing list and box sizes from 3 Dec 2026) */
+  if(lndPit()) return;   /* the starter shipment is Charlie's Blanks only */
   var seedV=S.landedSeed||0;
   if(seedV>=7) return;
   if(fbConfigured() && fbUser && isMember() && !lndSynced) return;   /* wait for the shared copy first */
@@ -4846,15 +4869,15 @@ function lndCurrent(){
   var c=a.filter(function(x){ return x.id===LND.cur; })[0]; if(!c){ c=a[a.length-1]; LND.cur=c.id; } return c;
 }
 function lndNew(copyFrom){
-  var n=(S.landed||[]).length+1, d=new Date(), last=lndSorted().slice(-1)[0];
+  var n=lndList().length+1, d=new Date(), last=lndSorted().slice(-1)[0];
   var b0={ id:uid(), no:'1', n:1, kg:0, l:0, w:0, h:0 };
-  var sh={ id:uid(), name:'CB'+(n<10?'0':'')+n, date:d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'), duties:0, taxes:0, other:0,
+  var sh={ id:uid(), name:(lndPit()?'PIT':'CB')+(n<10?'0':'')+n, date:d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'), duties:0, taxes:0, other:0,
     fx:(last && lndNum(last.fx)>0 && lndNum(last.fx)!==1)?lndNum(last.fx):0.662, split:(copyFrom&&copyFrom.split)||'chargeable', at:Date.now(), recharge:{}, baked:true, costCur:(copyFrom&&copyFrom.costCur)||'AUD',
     boxes:[b0], lines:[], options:[{ id:uid(), name:'All by air', parts:[{ id:uid(), label:'', amt:0, all:true }] }] };
   sh.plan=sh.options[0].id;
   if(copyFrom){ (copyFrom.lines||[]).forEach(function(l){ sh.lines.push({ id:uid(), box:'', client:l.client, style:l.style, units:lndNum(l.ordered)||l.units, ordered:lndNum(l.ordered)||l.units, cost:l.cost, sell:l.sell }); }); var rc=copyFrom.recharge||{}; Object.keys(rc).forEach(function(k){ sh.recharge[k]=rc[k]; }); }
   else sh.lines.push({ id:uid(), box:'1', client:'', style:'', units:0, cost:0, sell:0 });
-  if(!S.landed) S.landed=[]; S.landed.push(sh); LND.cur=sh.id; lndSave(); render(); window.scrollTo(0,0);
+  lndList().push(sh); LND.cur=sh.id; lndSave(); render(); window.scrollTo(0,0);
 }
 function lndDay(iso){ var m=/^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso||'')); if(!m) return ''; return parseInt(m[3],10)+' '+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][parseInt(m[2],10)-1]+' '+m[1]; }
 function renderLanded(){
@@ -4878,11 +4901,11 @@ function renderLanded(){
   var nb=lndEl('button','act','New shipment'); nb.onclick=function(){ lndNew(null); }; tools.appendChild(nb);
   if(sh){
     var cp=lndEl('button','act','Copy for next order'); cp.title='New shipment with the same styles and prices'; cp.onclick=function(){ lndNew(sh); }; tools.appendChild(cp);
-    var del=lndEl('button','act','Delete'); del.onclick=function(){ if(confirm('Delete '+(sh.name||'this shipment')+'? This removes it from the records for the whole team.')){ S.landed=S.landed.filter(function(x){ return x.id!==sh.id; }); LND.cur=null; saveLocal(); pushRemote(true); render(); } }; tools.appendChild(del);
+    var del=lndEl('button','act','Delete'); del.onclick=function(){ if(confirm('Delete '+(sh.name||'this shipment')+'? This removes it from the records'+(lndPit()?'.':' for the whole team.'))){ var lst=lndList(), ix=lst.indexOf(sh); if(ix!==-1) lst.splice(ix,1); LND.cur=null; saveLocal(); pushRemote(true); render(); } }; tools.appendChild(del);
   }
   head.appendChild(tools); w.appendChild(head);
   w.appendChild(lndEl('div','fin-upd', sh && sh.shipped ? 'Shipped '+lndDay(sh.shipped)+' · saved as a record and locked. Hit Reopen to edit if something needs changing.' : 'Shared with the team · everything is shown in AUD · type in the white boxes, the rest works itself out'));
-  if(!sh){ var em=lndEl('div','fin-card'); em.appendChild(lndEl('div','fin-gst-msg','No shipments yet. Hit New shipment to add the first one.')); w.appendChild(em); sheet.appendChild(w); return; }
+  if(!sh){ var em=lndEl('div','fin-card'); em.appendChild(lndEl('div','fin-gst-msg','No shipments yet. Hit New shipment to add the first one.')); w.appendChild(em); if(lndPit()) lndPitWords(w); sheet.appendChild(w); return; }
 
   var c=lndCalc(sh), prev=lndPrev(sh), pc=prev?lndCalc(prev):null;
   function redraw(){
@@ -5085,7 +5108,7 @@ function renderLanded(){
   var c2=lndEl('div','fin-card'); c2.appendChild(lndEl('div','fin-ch','What is in each box'));
   c2.appendChild(lndEl('div','fin-gst-msg','One row per style per box. If a style is split across boxes, give each box its own row.'));
   var dl=lndEl('datalist'); dl.id='lnd-clients'; var seen={};
-  (S.landed||[]).forEach(function(x){ (x.lines||[]).forEach(function(l){ var k=lndKey(l.client); if(k && !seen[k]){ seen[k]=1; var op=lndEl('option'); op.value=String(l.client).trim(); dl.appendChild(op); } }); });
+  lndList().forEach(function(x){ (x.lines||[]).forEach(function(l){ var k=lndKey(l.client); if(k && !seen[k]){ seen[k]=1; var op=lndEl('option'); op.value=String(l.client).trim(); dl.appendChild(op); } }); });
   c2.appendChild(dl);
   var t2=lndEl('table','fin-table lnd-table'); t2.style.marginTop='8px';
   t2.innerHTML='<thead><tr><th>Box</th><th>Client</th><th>Style</th><th>Packed</th><th>Ordered</th><th>Factory cost</th><th>Sell price</th><th>Charges / unit</th><th>Landed / unit</th><th>Vs last order</th><th>Margin / unit</th><th></th></tr></thead>';
@@ -5237,6 +5260,7 @@ function renderLanded(){
   tR.appendChild(bR); cR.appendChild(tR); w.appendChild(cR);
 
   if(sh.shipped){ w.classList.add('lnd-lock'); Array.prototype.forEach.call(w.querySelectorAll('.lnd-in,.lnd-chk,.lnd-rm,.lnd-add,.lnd-optpill'), function(el){ el.disabled=true; }); }
+  if(lndPit()) lndPitWords(w);
   sheet.appendChild(w);
 }
 /* ═══ Tracking (Charlie's Blanks): paste a DHL tracking number or link and see where the parcel is.
@@ -5811,7 +5835,7 @@ function render(){
     gmc: [hubTabs()[0],['finance','Finance'],['signals','Signals'],['ideas','Ideas']].concat(hubTabs().slice(1)),
     cb: [['tasks','Tasks'],['landed','Finance'],['inventory','Inventory ordered'],['projects','Projects'],['tracking','Tracking'],['calendar','Calendar']],
     me:[['tasks','To-do'],['jot','Jot'],['calendar','Calendar']],
-    pit:[['tasks','Tasks'],['grid','Grid'],['store','Store'+(ST_UNFUL?' <span style="background:#a32222;color:#fff;border-radius:9px;padding:0 6px;font-size:11px;">'+ST_UNFUL+'</span>':'')],['calendar','Calendar']]
+    pit:[['tasks','Tasks'],['landed','Finance'],['grid','Grid'],['store','Store'+(ST_UNFUL?' <span style="background:#a32222;color:#fff;border-radius:9px;padding:0 6px;font-size:11px;">'+ST_UNFUL+'</span>':'')],['calendar','Calendar']]
   };
   var tabs = TABS[hub] || null;
   if(tabs){
